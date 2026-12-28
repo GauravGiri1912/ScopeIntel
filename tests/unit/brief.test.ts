@@ -81,6 +81,17 @@ describe("questions", () => {
     expect(isAnswered(b, q)).toBe(true);
     expect(readBack(b)).not.toContain(q.text);
   });
+  it("does not ask the client about the same thing twice, but keeps different questions", () => {
+    const b = basicBrief(text("bakery"));
+    const ask = (id: string, kind: "decision" | "ambiguity", t: string) => ({ id, text: t, why: "", weight: 60, priority: "medium" as const, related: { kind, id, label: "" }, origin: "client" as const });
+    b.questions = [
+      ask("payment", "decision", "Should customers pay on the website, or pay when they collect or receive the cake?"),
+      ask("a", "ambiguity", "When a customer orders a cake, should they pay on the website, or send a request that you confirm?"),
+      ask("b", "ambiguity", "When you say simple, do you mean the look, the number of features, or both?"),
+    ];
+    expect(firstQuestions(b).map((q) => q.id)).toEqual(["payment", "b"]);
+    expect(b.questions).toHaveLength(3);
+  });
 });
 
 describe("Blind-Spot Check", () => {

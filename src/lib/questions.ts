@@ -1,6 +1,6 @@
 import { DECISION, type DecisionId } from "./decisions";
 import type { Ambiguity, Brief, Contradiction, DecisionState, Question } from "./schema";
-import { overlaps } from "./text";
+import { overlaps, stems } from "./text";
 
 /** Never send a client more than this many questions at once. */
 export const MAX_FIRST_QUESTIONS = 5;
@@ -49,4 +49,24 @@ export const isAssumed = (b: Brief, q: Question) =>
   q.related.kind === "decision" && b.blindSpots.some((s) => s.kind === "shared" && s.include && s.decision === q.related.id);
 
 export const openQuestions = (b: Brief) => b.questions.filter((q) => q.text.trim() && !isAnswered(b, q) && !isAssumed(b, q));
-export const firstQuestions = (b: Brief) => openQuestions(b).slice(0, MAX_FIRST_QUESTIONS);
+
+const FILLER = new Set(stems("a an the of to in on at for and or with is are be it this that they them we our you your i my as by from will should must need want have has do does can could would like when what which who how where mean say one"));
+const subject = (q: Question) => new Set(stems(q.text).filter((s) => !FILLER.has(s)));
+
+/** True when a question about vague wording mostly repeats one that is already being asked. */
+function repeats(q: Question, asked: Question[]): boolean {
+  if (q.related.kind !== "ambiguity") return false;
+  const mine = subject(q);
+  return asked.some((a) => {
+    const other = subject(a);
+    const shared = [...mine].filter((s) => other.has(s)).length;
+    return shared >= 3 && shared >= Math.min(mine.size, other.size) / 2;
+  });
+}
+
+/** The few questions that go into the client message. A repeat stays in the full list only. */
+export function firstQuestions(b: Brief): Question[] {
+  const out: Question[] = [];
+  for (const q of openQuestions(b)) if (out.length < MAX_FIRST_QUESTIONS && !repeats(q, out)) out.push(q);
+  return out;
+}
