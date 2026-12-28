@@ -1,0 +1,16 @@
+import { defineConfig, devices } from "@playwright/test";
+
+const external = process.env.BASE_URL;
+export default defineConfig({
+  testDir: "tests/e2e",
+  timeout: 30_000,
+  fullyParallel: true,
+  reporter: "list",
+  use: { baseURL: external ?? "http://localhost:3100", permissions: ["clipboard-read", "clipboard-write"], trace: "retain-on-failure" },
+  projects: [
+    { name: "desktop", use: { ...devices["Desktop Chrome"], viewport: { width: 1366, height: 850 } } },
+    { name: "phone", use: { ...devices["Pixel 7"] } },
+  ],
+  // No API key here on purpose, so the "AI is not available" path is tested for real.
+  webServer: external ? undefined : { command: "npm start -- -p 3100", url: "http://localhost:3100", reuseExistingServer: false, env: { ANTHROPIC_API_KEY: "", GEMINI_API_KEY: "", AI_PROVIDER: "" } },
+});

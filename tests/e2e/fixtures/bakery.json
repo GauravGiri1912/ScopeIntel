@@ -1,0 +1,866 @@
+{
+ "brief": {
+  "version": 1,
+  "id": "brief-my6w8ka8-29",
+  "title": "Bakery website with online cake orders",
+  "createdAt": "2026-12-28T06:25:53.839Z",
+  "updatedAt": "2026-12-28T06:25:53.839Z",
+  "engine": "ai",
+  "model": "claude-opus-5-6",
+  "source": "Hi! We need a modern website for our bakery. It should have a home page, menu and contact page, and customers should be able to order cakes online. Please keep it simple. We'll send the photos. We need it ASAP, definitely before our opening on 14 March. Budget is around ₹60,000.",
+  "requirements": [
+   {
+    "id": "req-my6w8k9x-1p",
+    "text": "Customers can order cakes online.",
+    "category": "functional",
+    "status": "confirmed",
+    "evidence": {
+     "quote": "customers should be able to order cakes online",
+     "start": 100,
+     "end": 146
+    },
+    "note": "",
+    "origin": "client"
+   },
+   {
+    "id": "req-my6w8k9x-1q",
+    "text": "The site has a home page, menu and contact page.",
+    "category": "functional",
+    "status": "confirmed",
+    "evidence": {
+     "quote": "It should have a home page, menu and contact page",
+     "start": 45,
+     "end": 94
+    },
+    "note": "",
+    "origin": "client"
+   },
+   {
+    "id": "req-my6w8k9x-1r",
+    "text": "The product is a website for the bakery.",
+    "category": "functional",
+    "status": "confirmed",
+    "evidence": {
+     "quote": "website for our bakery",
+     "start": 21,
+     "end": 43
+    },
+    "note": "",
+    "origin": "client"
+   },
+   {
+    "id": "req-my6w8k9y-1s",
+    "text": "The website should look modern.",
+    "category": "non_functional",
+    "status": "unclear",
+    "evidence": {
+     "quote": "modern website",
+     "start": 14,
+     "end": 28
+    },
+    "note": "“modern” can mean different things.",
+    "origin": "client"
+   },
+   {
+    "id": "req-my6w8k9y-1t",
+    "text": "The website should be kept simple.",
+    "category": "non_functional",
+    "status": "unclear",
+    "evidence": {
+     "quote": "Please keep it simple.",
+     "start": 148,
+     "end": 170
+    },
+    "note": "“simple” can mean different things.",
+    "origin": "client"
+   },
+   {
+    "id": "req-my6w8k9y-1u",
+    "text": "The website must be ready before the opening on 14 March.",
+    "category": "constraint",
+    "status": "confirmed",
+    "evidence": {
+     "quote": "definitely before our opening on 14 March",
+     "start": 211,
+     "end": 252
+    },
+    "note": "",
+    "origin": "client"
+   },
+   {
+    "id": "req-my6w8k9z-1v",
+    "text": "We need it ASAP",
+    "category": "constraint",
+    "status": "unclear",
+    "evidence": {
+     "quote": "We need it ASAP",
+     "start": 194,
+     "end": 209
+    },
+    "note": "“ASAP” can mean different things.",
+    "origin": "client"
+   },
+   {
+    "id": "req-my6w8ka1-1w",
+    "text": "The budget is around ₹60,000.",
+    "category": "constraint",
+    "status": "unclear",
+    "evidence": {
+     "quote": "Budget is around ₹60,000.",
+     "start": 254,
+     "end": 279
+    },
+    "note": "“around” can mean different things.",
+    "origin": "client"
+   },
+   {
+    "id": "req-my6w8ka1-1x",
+    "text": "The client will send the photos.",
+    "category": "stakeholder",
+    "status": "confirmed",
+    "evidence": {
+     "quote": "We'll send the photos.",
+     "start": 171,
+     "end": 193
+    },
+    "note": "",
+    "origin": "client"
+   }
+  ],
+  "ambiguities": [
+   {
+    "id": "amb-my6w8ka2-20",
+    "phrase": "modern",
+    "explanation": "People picture different things when they hear modern.",
+    "why": "The first design could miss the look you have in mind and need to be redone.",
+    "meanings": [
+     "Clean and minimal with lots of empty space",
+     "Bold colours and large photos",
+     "Up to date and works well on phones"
+    ],
+    "evidence": {
+     "quote": "modern",
+     "start": 14,
+     "end": 20
+    },
+    "origin": "client"
+   },
+   {
+    "id": "amb-my6w8ka1-1y",
+    "phrase": "order cakes online",
+    "explanation": "It is not clear how far an online order goes, from a simple request to a full checkout.",
+    "why": "A full checkout takes much more work than a request form, so the price and date could change.",
+    "meanings": [
+     "Customers send an order request and you confirm it",
+     "Customers place a full order and pay when they get the cake",
+     "Customers choose a cake and pay on the website"
+    ],
+    "evidence": {
+     "quote": "order cakes online",
+     "start": 128,
+     "end": 146
+    },
+    "origin": "client"
+   },
+   {
+    "id": "amb-my6w8ka1-1z",
+    "phrase": "keep it simple",
+    "explanation": "Simple could describe the look, the number of features, or how easy the site is to use.",
+    "why": "The team could leave out something you expected, or build more than you wanted.",
+    "meanings": [
+     "A clean look with little on each page",
+     "Only the basic features",
+     "Very easy for customers to use"
+    ],
+    "evidence": {
+     "quote": "keep it simple",
+     "start": 155,
+     "end": 169
+    },
+    "origin": "client"
+   },
+   {
+    "id": "amb-my6w8ka3-22",
+    "phrase": "ASAP",
+    "explanation": "Shows urgency but gives no date.",
+    "why": "A real date decides what fits in the first version.",
+    "meanings": [
+     "Within two weeks",
+     "Within a month",
+     "Before a specific event"
+    ],
+    "evidence": {
+     "quote": "ASAP",
+     "start": 205,
+     "end": 209
+    },
+    "origin": "client"
+   },
+   {
+    "id": "amb-my6w8ka2-21",
+    "phrase": "around ₹60,000",
+    "explanation": "It is not clear if this is a firm limit or a rough figure, or which costs it covers.",
+    "why": "The quote could go over what you can spend, or leave out yearly costs.",
+    "meanings": [
+     "A firm upper limit for everything",
+     "A rough figure that can go up a little",
+     "The cost of building only, with running costs separate"
+    ],
+    "evidence": {
+     "quote": "around ₹60,000",
+     "start": 264,
+     "end": 278
+    },
+    "origin": "client"
+   }
+  ],
+  "decisions": [
+   {
+    "id": "features",
+    "status": "confirmed",
+    "answer": "customers should be able to order cakes online",
+    "evidence": {
+     "quote": "customers should be able to order cakes online",
+     "start": 100,
+     "end": 146
+    },
+    "note": "",
+    "origin": "client"
+   },
+   {
+    "id": "pages",
+    "status": "confirmed",
+    "answer": "a home page, menu and contact page",
+    "evidence": {
+     "quote": "a home page, menu and contact page",
+     "start": 60,
+     "end": 94
+    },
+    "note": "",
+    "origin": "client"
+   },
+   {
+    "id": "deadline",
+    "status": "confirmed",
+    "answer": "before our opening on 14 March",
+    "evidence": {
+     "quote": "before our opening on 14 March",
+     "start": 222,
+     "end": 252
+    },
+    "note": "",
+    "origin": "client"
+   },
+   {
+    "id": "budget",
+    "status": "unclear",
+    "answer": "",
+    "evidence": {
+     "quote": "Budget is around ₹60,000.",
+     "start": 254,
+     "end": 279
+    },
+    "note": "“around” can mean different things.",
+    "origin": "client"
+   },
+   {
+    "id": "content",
+    "status": "unclear",
+    "answer": "",
+    "evidence": {
+     "quote": "We'll send the photos.",
+     "start": 171,
+     "end": 193
+    },
+    "note": "Photos are covered, but the text and menu details are not.",
+    "origin": "client"
+   },
+   {
+    "id": "style",
+    "status": "unclear",
+    "answer": "",
+    "evidence": {
+     "quote": "modern website",
+     "start": 14,
+     "end": 28
+    },
+    "note": "“modern” can mean different things.",
+    "origin": "client"
+   },
+   {
+    "id": "payment",
+    "status": "missing",
+    "answer": "",
+    "evidence": null,
+    "note": "",
+    "origin": "client"
+   },
+   {
+    "id": "hosting",
+    "status": "missing",
+    "answer": "",
+    "evidence": null,
+    "note": "",
+    "origin": "client"
+   },
+   {
+    "id": "approver",
+    "status": "missing",
+    "answer": "",
+    "evidence": null,
+    "note": "",
+    "origin": "client"
+   },
+   {
+    "id": "revisions",
+    "status": "missing",
+    "answer": "",
+    "evidence": null,
+    "note": "",
+    "origin": "client"
+   },
+   {
+    "id": "done",
+    "status": "missing",
+    "answer": "",
+    "evidence": null,
+    "note": "",
+    "origin": "client"
+   },
+   {
+    "id": "users",
+    "status": "not_needed",
+    "answer": "",
+    "evidence": null,
+    "note": "The message does not ask for accounts or staff logins.",
+    "origin": "client"
+   },
+   {
+    "id": "platform",
+    "status": "confirmed",
+    "answer": "website for our bakery",
+    "evidence": {
+     "quote": "website for our bakery",
+     "start": 21,
+     "end": 43
+    },
+    "note": "",
+    "origin": "client"
+   },
+   {
+    "id": "integrations",
+    "status": "not_needed",
+    "answer": "",
+    "evidence": null,
+    "note": "No existing tools are mentioned.",
+    "origin": "client"
+   },
+   {
+    "id": "performance",
+    "status": "not_needed",
+    "answer": "",
+    "evidence": null,
+    "note": "Size is unlikely to matter for a small bakery website.",
+    "origin": "client"
+   },
+   {
+    "id": "security",
+    "status": "not_needed",
+    "answer": "",
+    "evidence": null,
+    "note": "No sensitive data is mentioned, and this can be revisited if online payment is chosen.",
+    "origin": "client"
+   },
+   {
+    "id": "upkeep",
+    "status": "missing",
+    "answer": "",
+    "evidence": null,
+    "note": "",
+    "origin": "client"
+   }
+  ],
+  "contradictions": [],
+  "deliverables": [
+   {
+    "id": "del-my6w8ka5-23",
+    "text": "Online cake ordering",
+    "category": "build",
+    "priority": "high",
+    "basis": "requested",
+    "evidence": {
+     "quote": "customers should be able to order cakes online",
+     "start": 100,
+     "end": 146
+    },
+    "done": false
+   },
+   {
+    "id": "del-my6w8ka5-24",
+    "text": "Home page, menu and contact page",
+    "category": "build",
+    "priority": "high",
+    "basis": "requested",
+    "evidence": {
+     "quote": "a home page, menu and contact page",
+     "start": 60,
+     "end": 94
+    },
+    "done": false
+   },
+   {
+    "id": "del-my6w8ka5-25",
+    "text": "Simple, modern website design",
+    "category": "design",
+    "priority": "high",
+    "basis": "requested",
+    "evidence": {
+     "quote": "modern website",
+     "start": 14,
+     "end": 28
+    },
+    "done": false
+   },
+   {
+    "id": "del-my6w8ka5-28",
+    "text": "Website put live before the opening",
+    "category": "launch",
+    "priority": "high",
+    "basis": "requested",
+    "evidence": {
+     "quote": "before our opening on 14 March",
+     "start": 222,
+     "end": 252
+    },
+    "done": false
+   },
+   {
+    "id": "del-my6w8ka5-26",
+    "text": "Client's photos prepared and placed on the site",
+    "category": "content",
+    "priority": "medium",
+    "basis": "suggested",
+    "evidence": null,
+    "done": false
+   },
+   {
+    "id": "del-my6w8ka5-27",
+    "text": "Test of the pages and cake orders on phones and computers",
+    "category": "testing",
+    "priority": "high",
+    "basis": "suggested",
+    "evidence": null,
+    "done": false
+   }
+  ],
+  "questions": [
+   {
+    "id": "q-decision-budget",
+    "text": "Is ₹60,000 the most you can spend, and should it include the web address and hosting?",
+    "why": "Budget decides which features are realistic.",
+    "weight": 86,
+    "priority": "high",
+    "related": {
+     "kind": "decision",
+     "id": "budget",
+     "label": "Budget"
+    },
+    "origin": "client"
+   },
+   {
+    "id": "q-decision-payment",
+    "text": "Should customers pay on the website, or pay when they collect or receive the cake?",
+    "why": "Online payment adds setup, fees and testing.",
+    "weight": 82,
+    "priority": "high",
+    "related": {
+     "kind": "decision",
+     "id": "payment",
+     "label": "How customers pay"
+    },
+    "origin": "client"
+   },
+   {
+    "id": "q-decision-done",
+    "text": "What must be working for you to call the website finished?",
+    "why": "Without this, a project has no clear end.",
+    "weight": 78,
+    "priority": "high",
+    "related": {
+     "kind": "decision",
+     "id": "done",
+     "label": "What counts as finished"
+    },
+    "origin": "client"
+   },
+   {
+    "id": "q-decision-content",
+    "text": "Who will write the text, menu descriptions and prices, and when can you send the photos?",
+    "why": "Waiting for content is a common cause of delay.",
+    "weight": 74,
+    "priority": "high",
+    "related": {
+     "kind": "decision",
+     "id": "content",
+     "label": "Text and photos"
+    },
+    "origin": "client"
+   },
+   {
+    "id": "q-decision-approver",
+    "text": "Who will give the final yes on the design and the finished website?",
+    "why": "Work can be redone when a new decision-maker appears late.",
+    "weight": 70,
+    "priority": "high",
+    "related": {
+     "kind": "decision",
+     "id": "approver",
+     "label": "Who approves the work"
+    },
+    "origin": "client"
+   },
+   {
+    "id": "q-decision-revisions",
+    "text": "How many rounds of changes would you like included in the price?",
+    "why": "Unlimited changes make any fixed price unsafe.",
+    "weight": 66,
+    "priority": "medium",
+    "related": {
+     "kind": "decision",
+     "id": "revisions",
+     "label": "Rounds of changes"
+    },
+    "origin": "client"
+   },
+   {
+    "id": "q-decision-hosting",
+    "text": "Do you already have a web address and hosting, and who will pay for them each year?",
+    "why": "Someone must own and renew these accounts.",
+    "weight": 60,
+    "priority": "medium",
+    "related": {
+     "kind": "decision",
+     "id": "hosting",
+     "label": "Hosting and domain"
+    },
+    "origin": "client"
+   },
+   {
+    "id": "q-decision-style",
+    "text": "Do you have a logo, brand colours or example websites you like?",
+    "why": "Taste is the hardest thing to agree on late.",
+    "weight": 58,
+    "priority": "medium",
+    "related": {
+     "kind": "decision",
+     "id": "style",
+     "label": "Look and feel"
+    },
+    "origin": "client"
+   },
+   {
+    "id": "q-ambiguity-amb-my6w8ka1-1y",
+    "text": "When a customer orders a cake, should they pay on the website, or send a request that you confirm?",
+    "why": "A full checkout takes much more work than a request form, so the price and date could change.",
+    "weight": 57,
+    "priority": "medium",
+    "related": {
+     "kind": "ambiguity",
+     "id": "amb-my6w8ka1-1y",
+     "label": "“order cakes online”"
+    },
+    "origin": "client"
+   },
+   {
+    "id": "q-ambiguity-amb-my6w8ka1-1z",
+    "text": "When you say simple, do you mean the look, the number of features, or both?",
+    "why": "The team could leave out something you expected, or build more than you wanted.",
+    "weight": 57,
+    "priority": "medium",
+    "related": {
+     "kind": "ambiguity",
+     "id": "amb-my6w8ka1-1z",
+     "label": "“keep it simple”"
+    },
+    "origin": "client"
+   },
+   {
+    "id": "q-ambiguity-amb-my6w8ka3-22",
+    "text": "What date do you need this by, and what happens on that date?",
+    "why": "A real date decides what fits in the first version.",
+    "weight": 57,
+    "priority": "medium",
+    "related": {
+     "kind": "ambiguity",
+     "id": "amb-my6w8ka3-22",
+     "label": "“ASAP”"
+    },
+    "origin": "client"
+   },
+   {
+    "id": "q-decision-upkeep",
+    "text": "After launch, who will update the menu, prices and photos?",
+    "why": "Editing tools for the client are extra work.",
+    "weight": 52,
+    "priority": "low",
+    "related": {
+     "kind": "decision",
+     "id": "upkeep",
+     "label": "Updates after launch"
+    },
+    "origin": "client"
+   }
+  ],
+  "suggestions": [
+   {
+    "id": "sug-my6w8k9v-1l",
+    "text": "Ask for the cake date and any message on the cake when customers order.",
+    "reason": "This could save you calling customers back for missing details."
+   },
+   {
+    "id": "sug-my6w8k9v-1m",
+    "text": "Set a minimum notice time for cake orders.",
+    "reason": "It helps avoid orders you do not have time to bake."
+   },
+   {
+    "id": "sug-my6w8k9v-1n",
+    "text": "Show the opening date on the home page before launch day.",
+    "reason": "It lets early visitors know when they can come."
+   },
+   {
+    "id": "sug-my6w8k9v-1o",
+    "text": "Add a map and opening hours to the contact page.",
+    "reason": "New customers can find the bakery and visit at the right time."
+   }
+  ],
+  "caught": [
+   {
+    "check": "vague",
+    "claim": "The website should look modern.",
+    "result": "Lowered to Unclear. “modern” can mean different things."
+   },
+   {
+    "check": "vague",
+    "claim": "The website should be kept simple.",
+    "result": "Lowered to Unclear. “simple” can mean different things."
+   },
+   {
+    "check": "vague",
+    "claim": "The client wants it as soon as possible.",
+    "result": "Lowered to Unclear. “ASAP” can mean different things."
+   },
+   {
+    "check": "vague",
+    "claim": "The budget is around ₹60,000.",
+    "result": "Lowered to Unclear. “around” can mean different things."
+   },
+   {
+    "check": "vague",
+    "claim": "Budget is settled",
+    "result": "Lowered to Unclear. “around” can mean different things."
+   }
+  ],
+  "unused": [],
+  "blindSpots": [],
+  "blindSpotSource": "pending",
+  "message": null
+ },
+ "blindSpots": [
+  {
+   "decision": "content",
+   "kind": "shared",
+   "votes": [
+    {
+     "builder": "freelancer",
+     "option": "shared"
+    },
+    {
+     "builder": "shop",
+     "option": "shared"
+    },
+    {
+     "builder": "designer",
+     "option": "shared"
+    },
+    {
+     "builder": "agency",
+     "option": "shared"
+    },
+    {
+     "builder": "engineer",
+     "option": "shared"
+    }
+   ],
+   "assumption": "You send rough notes, and we edit them into final text.",
+   "include": true
+  },
+  {
+   "decision": "payment",
+   "kind": "split",
+   "votes": [
+    {
+     "builder": "freelancer",
+     "option": "both"
+    },
+    {
+     "builder": "shop",
+     "option": "both"
+    },
+    {
+     "builder": "designer",
+     "option": "online"
+    },
+    {
+     "builder": "agency",
+     "option": "online"
+    },
+    {
+     "builder": "engineer",
+     "option": "online"
+    }
+   ],
+   "assumption": "",
+   "include": false
+  },
+  {
+   "decision": "hosting",
+   "kind": "shared",
+   "votes": [
+    {
+     "builder": "freelancer",
+     "option": "client-pays"
+    },
+    {
+     "builder": "shop",
+     "option": "client-pays"
+    },
+    {
+     "builder": "designer",
+     "option": "client-pays"
+    },
+    {
+     "builder": "agency",
+     "option": "client-pays"
+    },
+    {
+     "builder": "engineer",
+     "option": "client-pays"
+    }
+   ],
+   "assumption": "We set up the hosting, and you own and pay for the account.",
+   "include": true
+  },
+  {
+   "decision": "approver",
+   "kind": "shared",
+   "votes": [
+    {
+     "builder": "freelancer",
+     "option": "writer"
+    },
+    {
+     "builder": "shop",
+     "option": "writer"
+    },
+    {
+     "builder": "designer",
+     "option": "writer"
+    },
+    {
+     "builder": "agency",
+     "option": "writer"
+    },
+    {
+     "builder": "engineer",
+     "option": "writer"
+    }
+   ],
+   "assumption": "You personally give the final approval.",
+   "include": true
+  },
+  {
+   "decision": "revisions",
+   "kind": "shared",
+   "votes": [
+    {
+     "builder": "freelancer",
+     "option": "2"
+    },
+    {
+     "builder": "shop",
+     "option": "2"
+    },
+    {
+     "builder": "designer",
+     "option": "2"
+    },
+    {
+     "builder": "agency",
+     "option": "2"
+    },
+    {
+     "builder": "engineer",
+     "option": "2"
+    }
+   ],
+   "assumption": "Two rounds of changes are included.",
+   "include": true
+  },
+  {
+   "decision": "done",
+   "kind": "split",
+   "votes": [
+    {
+     "builder": "freelancer",
+     "option": "live"
+    },
+    {
+     "builder": "shop",
+     "option": "listed"
+    },
+    {
+     "builder": "designer",
+     "option": "live"
+    },
+    {
+     "builder": "agency",
+     "option": "listed"
+    },
+    {
+     "builder": "engineer",
+     "option": "listed"
+    }
+   ],
+   "assumption": "",
+   "include": false
+  },
+  {
+   "decision": "upkeep",
+   "kind": "shared",
+   "votes": [
+    {
+     "builder": "freelancer",
+     "option": "client"
+    },
+    {
+     "builder": "shop",
+     "option": "client"
+    },
+    {
+     "builder": "designer",
+     "option": "client"
+    },
+    {
+     "builder": "agency",
+     "option": "client"
+    },
+    {
+     "builder": "engineer",
+     "option": "client"
+    }
+   ],
+   "assumption": "You can edit the content yourself after launch.",
+   "include": true
+  }
+ ]
+}

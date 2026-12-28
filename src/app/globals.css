@@ -19,16 +19,15 @@
 
 html { scroll-padding-top: 8.5rem; }
 body { background: var(--color-paper); color: var(--color-ink); font-family: var(--font-sans); font-size: 1.0625rem; line-height: 1.5; }
-:focus-visible { outline: 3px solid var(--color-rasp); outline-offset: 2px; border-radius: 4px; }
+#request:focus-visible { outline: none; } /* its frame shows the focus instead */
+:where(:focus-visible) { outline: 3px solid var(--color-rasp); outline-offset: 2px; border-radius: 4px; }
 button:not(:disabled), summary, label:has(input[type="checkbox"]) { cursor: pointer; }
 h1, h2, h3 { text-wrap: balance; }
 
-@layer components {
-  .btn { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 pt-0.5 font-semibold transition-colors disabled:opacity-50; }
-  .btn-main { @apply btn bg-ink text-white hover:bg-ink-soft; }
-  .btn-line { @apply btn border border-ink/25 bg-white hover:border-ink hover:bg-paper; }
-  .btn-quiet { @apply inline-flex min-h-9 items-center gap-1.5 rounded-md px-2 pt-0.5 text-[0.9375rem] font-semibold text-muted transition-colors hover:bg-ink/5 hover:text-ink; }
-}
+@utility btn { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 pt-0.5 font-semibold transition-colors disabled:opacity-50; }
+@utility btn-main { @apply btn bg-ink text-white hover:bg-ink-soft; }
+@utility btn-line { @apply btn border border-ink/25 bg-white hover:border-ink hover:bg-paper; }
+@utility btn-quiet { @apply inline-flex min-h-9 items-center gap-1.5 rounded-md px-2 pt-0.5 text-[0.9375rem] font-semibold text-muted transition-colors hover:bg-ink/5 hover:text-ink; }
 
 /* A textarea that grows with its text. The wrapper holds a hidden copy that sets the height. */
 .grow-wrap { display: grid; }

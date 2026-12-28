@@ -1,0 +1,848 @@
+{
+ "brief": {
+  "version": 1,
+  "id": "brief-my6w8jx3-1k",
+  "title": "Site with Blog, Shop and FAQ",
+  "createdAt": "2026-12-28T06:25:53.367Z",
+  "updatedAt": "2026-12-28T06:25:53.367Z",
+  "engine": "ai",
+  "model": "claude-opus-5-6",
+  "source": "We want a 5 page site: Home, About, Services, Blog, Shop, Contact and FAQ. No online payments. Customers should be able to pay by card. It must be live by 10 April. Our launch event is on 2 April and the site has to be ready before it.",
+  "requirements": [
+   {
+    "id": "req-my6w8jwy-15",
+    "text": "Customers can pay by card.",
+    "category": "functional",
+    "status": "unclear",
+    "evidence": {
+     "quote": "Customers should be able to pay by card.",
+     "start": 95,
+     "end": 135
+    },
+    "note": "Another part of the message says something different.",
+    "origin": "client"
+   },
+   {
+    "id": "req-my6w8jwz-16",
+    "text": "The site includes Home, About, Services, Blog, Shop, Contact and FAQ.",
+    "category": "functional",
+    "status": "unclear",
+    "evidence": {
+     "quote": "Home, About, Services, Blog, Shop, Contact and FAQ",
+     "start": 23,
+     "end": 73
+    },
+    "note": "Another part of the message says something different.",
+    "origin": "client"
+   },
+   {
+    "id": "req-my6w8jwz-17",
+    "text": "The site has 5 pages.",
+    "category": "constraint",
+    "status": "unclear",
+    "evidence": {
+     "quote": "We want a 5 page site",
+     "start": 0,
+     "end": 21
+    },
+    "note": "Another part of the message says something different.",
+    "origin": "client"
+   },
+   {
+    "id": "req-my6w8jx0-18",
+    "text": "No online payments.",
+    "category": "exclusion",
+    "status": "unclear",
+    "evidence": {
+     "quote": "No online payments.",
+     "start": 75,
+     "end": 94
+    },
+    "note": "Another part of the message says something different.",
+    "origin": "client"
+   },
+   {
+    "id": "req-my6w8jx0-19",
+    "text": "The site must be live by 10 April.",
+    "category": "constraint",
+    "status": "unclear",
+    "evidence": {
+     "quote": "It must be live by 10 April.",
+     "start": 136,
+     "end": 164
+    },
+    "note": "Another part of the message says something different.",
+    "origin": "client"
+   },
+   {
+    "id": "req-my6w8jx0-1a",
+    "text": "The site must be ready before the launch event on 2 April.",
+    "category": "constraint",
+    "status": "unclear",
+    "evidence": {
+     "quote": "Our launch event is on 2 April and the site has to be ready before it.",
+     "start": 165,
+     "end": 235
+    },
+    "note": "Another part of the message says something different.",
+    "origin": "client"
+   }
+  ],
+  "ambiguities": [
+   {
+    "id": "amb-my6w8jx0-1c",
+    "phrase": "Shop",
+    "explanation": "The Shop page could only show products, or it could also take orders.",
+    "why": "A simple product display takes far less work than a shop with a basket and orders.",
+    "meanings": [
+     "A page that shows products only",
+     "A page where people order and pay later",
+     "A full shop with basket and checkout"
+    ],
+    "evidence": {
+     "quote": "Shop",
+     "start": 52,
+     "end": 56
+    },
+    "origin": "client"
+   },
+   {
+    "id": "amb-my6w8jx0-1b",
+    "phrase": "pay by card",
+    "explanation": "It is not clear where customers would pay by card.",
+    "why": "Taking cards on the site is a much bigger job than paying in person.",
+    "meanings": [
+     "Pay by card on the site",
+     "Pay by card in person or on delivery",
+     "Pay by card through a separate link or by phone"
+    ],
+    "evidence": {
+     "quote": "pay by card",
+     "start": 123,
+     "end": 134
+    },
+    "origin": "client"
+   },
+   {
+    "id": "amb-my6w8jx1-1d",
+    "phrase": "ready",
+    "explanation": "Ready could mean open to the public or finished but not yet public.",
+    "why": "The site might not be public when guests at the event look for it.",
+    "meanings": [
+     "Live for everyone before the event",
+     "Finished and ready to show at the event, but public later"
+    ],
+    "evidence": {
+     "quote": "ready",
+     "start": 219,
+     "end": 224
+    },
+    "origin": "client"
+   }
+  ],
+  "decisions": [
+   {
+    "id": "features",
+    "status": "unclear",
+    "answer": "",
+    "evidence": {
+     "quote": "Customers should be able to pay by card.",
+     "start": 95,
+     "end": 135
+    },
+    "note": "Two parts of the message disagree.",
+    "origin": "client"
+   },
+   {
+    "id": "pages",
+    "status": "unclear",
+    "answer": "",
+    "evidence": {
+     "quote": "We want a 5 page site: Home, About, Services, Blog, Shop, Contact and FAQ.",
+     "start": 0,
+     "end": 74
+    },
+    "note": "Two parts of the message disagree.",
+    "origin": "client"
+   },
+   {
+    "id": "deadline",
+    "status": "unclear",
+    "answer": "",
+    "evidence": {
+     "quote": "It must be live by 10 April.",
+     "start": 136,
+     "end": 164
+    },
+    "note": "Two parts of the message disagree.",
+    "origin": "client"
+   },
+   {
+    "id": "budget",
+    "status": "missing",
+    "answer": "",
+    "evidence": null,
+    "note": "",
+    "origin": "client"
+   },
+   {
+    "id": "content",
+    "status": "missing",
+    "answer": "",
+    "evidence": null,
+    "note": "",
+    "origin": "client"
+   },
+   {
+    "id": "style",
+    "status": "missing",
+    "answer": "",
+    "evidence": null,
+    "note": "",
+    "origin": "client"
+   },
+   {
+    "id": "payment",
+    "status": "unclear",
+    "answer": "",
+    "evidence": {
+     "quote": "No online payments.",
+     "start": 75,
+     "end": 94
+    },
+    "note": "Two parts of the message disagree.",
+    "origin": "client"
+   },
+   {
+    "id": "hosting",
+    "status": "missing",
+    "answer": "",
+    "evidence": null,
+    "note": "",
+    "origin": "client"
+   },
+   {
+    "id": "approver",
+    "status": "missing",
+    "answer": "",
+    "evidence": null,
+    "note": "",
+    "origin": "client"
+   },
+   {
+    "id": "revisions",
+    "status": "missing",
+    "answer": "",
+    "evidence": null,
+    "note": "",
+    "origin": "client"
+   },
+   {
+    "id": "done",
+    "status": "missing",
+    "answer": "",
+    "evidence": null,
+    "note": "",
+    "origin": "client"
+   },
+   {
+    "id": "users",
+    "status": "not_needed",
+    "answer": "",
+    "evidence": null,
+    "note": "The message does not mention accounts or staff users.",
+    "origin": "client"
+   },
+   {
+    "id": "platform",
+    "status": "unclear",
+    "answer": "",
+    "evidence": {
+     "quote": "We want a 5 page site",
+     "start": 0,
+     "end": 21
+    },
+    "note": "Two parts of the message disagree.",
+    "origin": "client"
+   },
+   {
+    "id": "integrations",
+    "status": "not_needed",
+    "answer": "",
+    "evidence": null,
+    "note": "No existing tools or systems are mentioned.",
+    "origin": "client"
+   },
+   {
+    "id": "performance",
+    "status": "not_needed",
+    "answer": "",
+    "evidence": null,
+    "note": "Nothing suggests unusually high traffic or large amounts of data.",
+    "origin": "client"
+   },
+   {
+    "id": "security",
+    "status": "not_needed",
+    "answer": "",
+    "evidence": null,
+    "note": "This can wait until the card payment question is settled.",
+    "origin": "client"
+   },
+   {
+    "id": "upkeep",
+    "status": "missing",
+    "answer": "",
+    "evidence": null,
+    "note": "",
+    "origin": "client"
+   }
+  ],
+  "contradictions": [
+   {
+    "id": "con-my6w8jwx-z",
+    "summary": "Two different dates are given.",
+    "a": {
+     "quote": "10 April",
+     "start": 155,
+     "end": 163
+    },
+    "b": {
+     "quote": "2 April",
+     "start": 188,
+     "end": 195
+    },
+    "resolution": ""
+   },
+   {
+    "id": "con-my6w8jwx-10",
+    "summary": "The message says 5 pages but names 7.",
+    "a": {
+     "quote": "5 page",
+     "start": 10,
+     "end": 16
+    },
+    "b": {
+     "quote": "Home, About, Services, Blog, Shop, Contact and FAQ",
+     "start": 23,
+     "end": 73
+    },
+    "resolution": ""
+   },
+   {
+    "id": "con-my6w8jwx-11",
+    "summary": "One part rules out online payment, another asks for it.",
+    "a": {
+     "quote": "No online payments.",
+     "start": 75,
+     "end": 94
+    },
+    "b": {
+     "quote": "Customers should be able to pay by card.",
+     "start": 95,
+     "end": 135
+    },
+    "resolution": ""
+   }
+  ],
+  "deliverables": [
+   {
+    "id": "del-my6w8jx3-1f",
+    "text": "Built pages: Home, About, Services, Blog, Shop, Contact and FAQ, once the page count is confirmed",
+    "category": "build",
+    "priority": "high",
+    "basis": "requested",
+    "evidence": {
+     "quote": "Home, About, Services, Blog, Shop, Contact and FAQ",
+     "start": 23,
+     "end": 73
+    },
+    "done": false
+   },
+   {
+    "id": "del-my6w8jx3-1g",
+    "text": "A way to pay by card, once the client confirms where it happens",
+    "category": "integration",
+    "priority": "high",
+    "basis": "requested",
+    "evidence": {
+     "quote": "Customers should be able to pay by card.",
+     "start": 95,
+     "end": 135
+    },
+    "done": false
+   },
+   {
+    "id": "del-my6w8jx2-1e",
+    "text": "Design for the site's pages",
+    "category": "design",
+    "priority": "high",
+    "basis": "suggested",
+    "evidence": null,
+    "done": false
+   },
+   {
+    "id": "del-my6w8jx3-1h",
+    "text": "Text, photos and product details added to the pages",
+    "category": "content",
+    "priority": "medium",
+    "basis": "suggested",
+    "evidence": null,
+    "done": false
+   },
+   {
+    "id": "del-my6w8jx3-1i",
+    "text": "Checks on phones and computers before launch",
+    "category": "testing",
+    "priority": "high",
+    "basis": "suggested",
+    "evidence": null,
+    "done": false
+   },
+   {
+    "id": "del-my6w8jx3-1j",
+    "text": "Site put live by the agreed date",
+    "category": "launch",
+    "priority": "high",
+    "basis": "suggested",
+    "evidence": null,
+    "done": false
+   }
+  ],
+  "questions": [
+   {
+    "id": "q-contradiction-con-my6w8jwx-z",
+    "text": "You mention both “10 April” and “2 April”. Which date should we work to?",
+    "why": "The message says two different things, so work cannot start on either.",
+    "weight": 100,
+    "priority": "high",
+    "related": {
+     "kind": "contradiction",
+     "id": "con-my6w8jwx-z",
+     "label": "Two different dates are given."
+    },
+    "origin": "client"
+   },
+   {
+    "id": "q-contradiction-con-my6w8jwx-10",
+    "text": "You asked for 5 pages but named 7. Which should we include?",
+    "why": "The message says two different things, so work cannot start on either.",
+    "weight": 100,
+    "priority": "high",
+    "related": {
+     "kind": "contradiction",
+     "id": "con-my6w8jwx-10",
+     "label": "The message says 5 pages but names 7."
+    },
+    "origin": "client"
+   },
+   {
+    "id": "q-contradiction-con-my6w8jwx-11",
+    "text": "One line says “No online payments” and another says “Customers should be able to pay by card”. Which is right?",
+    "why": "The message says two different things, so work cannot start on either.",
+    "weight": 100,
+    "priority": "high",
+    "related": {
+     "kind": "contradiction",
+     "id": "con-my6w8jwx-11",
+     "label": "One part rules out online payment, another asks for it."
+    },
+    "origin": "client"
+   },
+   {
+    "id": "q-decision-budget",
+    "text": "How much would you like to spend on this site?",
+    "why": "Budget decides which features are realistic.",
+    "weight": 86,
+    "priority": "high",
+    "related": {
+     "kind": "decision",
+     "id": "budget",
+     "label": "Budget"
+    },
+    "origin": "client"
+   },
+   {
+    "id": "q-decision-done",
+    "text": "What needs to be in place for you to call the site finished?",
+    "why": "Without this, a project has no clear end.",
+    "weight": 78,
+    "priority": "high",
+    "related": {
+     "kind": "decision",
+     "id": "done",
+     "label": "What counts as finished"
+    },
+    "origin": "client"
+   },
+   {
+    "id": "q-decision-content",
+    "text": "Who will supply the text, photos and product details, and by when?",
+    "why": "Waiting for content is a common cause of delay.",
+    "weight": 74,
+    "priority": "high",
+    "related": {
+     "kind": "decision",
+     "id": "content",
+     "label": "Text and photos"
+    },
+    "origin": "client"
+   },
+   {
+    "id": "q-decision-approver",
+    "text": "Who will give the final yes on the design and the finished site?",
+    "why": "Work can be redone when a new decision-maker appears late.",
+    "weight": 70,
+    "priority": "high",
+    "related": {
+     "kind": "decision",
+     "id": "approver",
+     "label": "Who approves the work"
+    },
+    "origin": "client"
+   },
+   {
+    "id": "q-decision-revisions",
+    "text": "How many rounds of changes would you like included?",
+    "why": "Unlimited changes make any fixed price unsafe.",
+    "weight": 66,
+    "priority": "medium",
+    "related": {
+     "kind": "decision",
+     "id": "revisions",
+     "label": "Rounds of changes"
+    },
+    "origin": "client"
+   },
+   {
+    "id": "q-decision-hosting",
+    "text": "Do you already have a web address and hosting, and who will pay for them?",
+    "why": "Someone must own and renew these accounts.",
+    "weight": 60,
+    "priority": "medium",
+    "related": {
+     "kind": "decision",
+     "id": "hosting",
+     "label": "Hosting and domain"
+    },
+    "origin": "client"
+   },
+   {
+    "id": "q-decision-style",
+    "text": "Do you have a logo, brand colours or example sites you like?",
+    "why": "Taste is the hardest thing to agree on late.",
+    "weight": 58,
+    "priority": "medium",
+    "related": {
+     "kind": "decision",
+     "id": "style",
+     "label": "Look and feel"
+    },
+    "origin": "client"
+   },
+   {
+    "id": "q-ambiguity-amb-my6w8jx0-1c",
+    "text": "Should people only view products on the Shop page, or also place orders there?",
+    "why": "A simple product display takes far less work than a shop with a basket and orders.",
+    "weight": 57,
+    "priority": "medium",
+    "related": {
+     "kind": "ambiguity",
+     "id": "amb-my6w8jx0-1c",
+     "label": "“Shop”"
+    },
+    "origin": "client"
+   },
+   {
+    "id": "q-ambiguity-amb-my6w8jx0-1b",
+    "text": "Where should customers pay by card: on the site, in person, or another way?",
+    "why": "Taking cards on the site is a much bigger job than paying in person.",
+    "weight": 57,
+    "priority": "medium",
+    "related": {
+     "kind": "ambiguity",
+     "id": "amb-my6w8jx0-1b",
+     "label": "“pay by card”"
+    },
+    "origin": "client"
+   },
+   {
+    "id": "q-ambiguity-amb-my6w8jx1-1d",
+    "text": "Should the public be able to visit the site before the event on 2 April?",
+    "why": "The site might not be public when guests at the event look for it.",
+    "weight": 57,
+    "priority": "medium",
+    "related": {
+     "kind": "ambiguity",
+     "id": "amb-my6w8jx1-1d",
+     "label": "“ready”"
+    },
+    "origin": "client"
+   },
+   {
+    "id": "q-decision-upkeep",
+    "text": "Who will add blog posts, update the shop and look after the site after launch?",
+    "why": "Editing tools for the client are extra work.",
+    "weight": 52,
+    "priority": "low",
+    "related": {
+     "kind": "decision",
+     "id": "upkeep",
+     "label": "Updates after launch"
+    },
+    "origin": "client"
+   }
+  ],
+  "suggestions": [
+   {
+    "id": "sug-my6w8jwy-12",
+    "text": "Put the most important pages live first and add the rest later.",
+    "reason": "This helps if time is short before the launch event."
+   },
+   {
+    "id": "sug-my6w8jwy-13",
+    "text": "Add details of the launch event to the Home page.",
+    "reason": "Visitors can find out about the event in one place."
+   },
+   {
+    "id": "sug-my6w8jwy-14",
+    "text": "Let your team add blog posts and update products themselves.",
+    "reason": "You could make small changes without waiting for help."
+   }
+  ],
+  "caught": [
+   {
+    "check": "conflict",
+    "claim": "Customers can pay by card.",
+    "result": "Lowered to Unclear. Another part of the message says something different."
+   },
+   {
+    "check": "conflict",
+    "claim": "The site includes Home, About, Services, Blog, Shop, Contact and FAQ.",
+    "result": "Lowered to Unclear. Another part of the message says something different."
+   },
+   {
+    "check": "conflict",
+    "claim": "The site has 5 pages.",
+    "result": "Lowered to Unclear. Another part of the message says something different."
+   },
+   {
+    "check": "conflict",
+    "claim": "No online payments.",
+    "result": "Lowered to Unclear. Another part of the message says something different."
+   },
+   {
+    "check": "conflict",
+    "claim": "The site must be live by 10 April.",
+    "result": "Lowered to Unclear. Another part of the message says something different."
+   },
+   {
+    "check": "conflict",
+    "claim": "The site must be ready before the launch event on 2 April.",
+    "result": "Lowered to Unclear. Another part of the message says something different."
+   }
+  ],
+  "unused": [],
+  "blindSpots": [],
+  "blindSpotSource": "pending",
+  "message": null
+ },
+ "blindSpots": [
+  {
+   "decision": "content",
+   "kind": "split",
+   "votes": [
+    {
+     "builder": "freelancer",
+     "option": "client"
+    },
+    {
+     "builder": "shop",
+     "option": "shared"
+    },
+    {
+     "builder": "designer",
+     "option": "shared"
+    },
+    {
+     "builder": "agency",
+     "option": "client"
+    },
+    {
+     "builder": "engineer",
+     "option": "client"
+    }
+   ],
+   "assumption": "",
+   "include": false
+  },
+  {
+   "decision": "style",
+   "kind": "split",
+   "votes": [
+    {
+     "builder": "freelancer",
+     "option": "template"
+    },
+    {
+     "builder": "shop",
+     "option": "brand"
+    },
+    {
+     "builder": "designer",
+     "option": "new"
+    },
+    {
+     "builder": "agency",
+     "option": "brand"
+    },
+    {
+     "builder": "engineer",
+     "option": "brand"
+    }
+   ],
+   "assumption": "",
+   "include": false
+  },
+  {
+   "decision": "hosting",
+   "kind": "shared",
+   "votes": [
+    {
+     "builder": "freelancer",
+     "option": "client-pays"
+    },
+    {
+     "builder": "shop",
+     "option": "client-pays"
+    },
+    {
+     "builder": "designer",
+     "option": "client-pays"
+    },
+    {
+     "builder": "agency",
+     "option": "client-pays"
+    },
+    {
+     "builder": "engineer",
+     "option": "client-pays"
+    }
+   ],
+   "assumption": "We set up the hosting, and you own and pay for the account.",
+   "include": true
+  },
+  {
+   "decision": "approver",
+   "kind": "split",
+   "votes": [
+    {
+     "builder": "freelancer",
+     "option": "group"
+    },
+    {
+     "builder": "shop",
+     "option": "group"
+    },
+    {
+     "builder": "designer",
+     "option": "writer"
+    },
+    {
+     "builder": "agency",
+     "option": "owner"
+    },
+    {
+     "builder": "engineer",
+     "option": "writer"
+    }
+   ],
+   "assumption": "",
+   "include": false
+  },
+  {
+   "decision": "revisions",
+   "kind": "shared",
+   "votes": [
+    {
+     "builder": "freelancer",
+     "option": "2"
+    },
+    {
+     "builder": "shop",
+     "option": "2"
+    },
+    {
+     "builder": "designer",
+     "option": "2"
+    },
+    {
+     "builder": "agency",
+     "option": "2"
+    },
+    {
+     "builder": "engineer",
+     "option": "2"
+    }
+   ],
+   "assumption": "Two rounds of changes are included.",
+   "include": true
+  },
+  {
+   "decision": "done",
+   "kind": "shared",
+   "votes": [
+    {
+     "builder": "freelancer",
+     "option": "listed"
+    },
+    {
+     "builder": "shop",
+     "option": "listed"
+    },
+    {
+     "builder": "designer",
+     "option": "listed"
+    },
+    {
+     "builder": "agency",
+     "option": "listed"
+    },
+    {
+     "builder": "engineer",
+     "option": "listed"
+    }
+   ],
+   "assumption": "The work is finished when every item in the agreed brief works.",
+   "include": true
+  },
+  {
+   "decision": "upkeep",
+   "kind": "shared",
+   "votes": [
+    {
+     "builder": "freelancer",
+     "option": "client"
+    },
+    {
+     "builder": "shop",
+     "option": "client"
+    },
+    {
+     "builder": "designer",
+     "option": "client"
+    },
+    {
+     "builder": "agency",
+     "option": "client"
+    },
+    {
+     "builder": "engineer",
+     "option": "client"
+    }
+   ],
+   "assumption": "You can edit the content yourself after launch.",
+   "include": true
+  }
+ ]
+}
