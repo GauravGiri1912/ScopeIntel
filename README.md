@@ -1,10 +1,10 @@
-# BriefReady
+# ScopeIntel
 
 **Find what the client forgot to say, and what you forgot to ask.**
 
-BriefReady turns one incomplete client message into an editable project brief. It confirms only what the client really wrote, shows what is unclear or missing, and prepares one clear message to send back.
+ScopeIntel turns an incomplete client message into an editable project brief. It confirms only what the client really wrote, shows what is unclear or missing, and prepares one clear message to send back. When the client replies, it shows what each sentence answers, what it changes, and which other lines that affects.
 
-It is for freelancers and small agencies who have to reply to a vague request today. Built by team hg6962250 for the HackTheFuture hackathon (Agentic AI Engineer · Full Stack).
+It is for freelancers and small agencies who have to reply to a vague request today. Built by team hg6962250 for the HackTheFuture hackathon (Agentic AI Engineer · Full Stack). It was planned in Round 1 under the name BriefReady.
 
 ![The review screen: the client's message with marked quotes on the left, the checked brief on the right](docs/screenshot-review.png)
 
@@ -19,6 +19,10 @@ It is for freelancers and small agencies who have to reply to a vague request to
 
 In our own test on 26 December 2026, all 140 AI-made plans assumed two rounds of changes. None of the seven requests mentioned any.
 
+**Every line remembers why it is true.** Paste the client's reply. The AI only points at which sentence belongs to which question. Code checks the words, and the brief stores the client's own words. If the opening moves from 14 March to 28 March, the lines that repeated the old date go back to Unclear. Nothing changes until you accept it.
+
+![The reply section: a changed deadline with what it affects, an answer and a new request](docs/screenshot-reply.png)
+
 ## Features
 
 | Feature | What it does |
@@ -31,6 +35,8 @@ In our own test on 26 December 2026, all 140 AI-made plans assumed two rounds of
 | Deliverables | Checklist with category and priority. Requested and suggested items stay separate |
 | Client questions | Ranked, with a reason and the related item |
 | Client message | At most five questions, plus the assumptions to correct. You edit it and send it yourself |
+| Client reply | Answers, changes and new requests as separate cards, each with its quote and what else it affects. Accept, skip or undo |
+| Change history | What was written before, what replaced it, and which reply caused it |
 | Editing and output | Every section can be edited and copied. Undo, download and print |
 | Drafts | Saved in the browser. No accounts, no database |
 | Basic mode | Rules only, runs in the browser, for when the AI is not available |
@@ -63,7 +69,7 @@ Keys are read only on the server.
 ```bash
 npm test                              # unit tests, no key needed
 npm run build && npm run test:e2e     # browser tests, desktop and phone
-npm run test:live                     # six requests with real AI
+npm run test:live                     # six requests and six replies with real AI
 npm run lint && npm run typecheck
 ```
 
@@ -87,6 +93,7 @@ More: [architecture](docs/ARCHITECTURE.md) · [API](docs/API.md) · [deployment]
 - Works best with English requests about websites and software.
 - The checks are strict, so a clear point is sometimes marked Unclear.
 - It can miss a contradiction that depends on meaning and not on words.
+- After a change, it finds lines that used the same words, date or amount. It does not yet find effects that need reasoning, such as new screens or extra work.
 - "Confirmed" means the client wrote it. It is not a contract.
 - The builders are AI, not real freelancers. A blind spot is something to check, not a fact.
 - Drafts exist only in the browser where they were made.
@@ -95,13 +102,13 @@ More: [architecture](docs/ARCHITECTURE.md) · [API](docs/API.md) · [deployment]
 
 ## Planned for Round 3, not built yet
 
-1. **Scope change detection.** Compare a new client message with the agreed brief and show what was added, changed or contradicted, with quotes from both.
+1. **Change impact.** Freeze an agreed version. When the client asks for something bigger, such as subscriptions in place of single payments, show which features, work and open questions it may affect, as points to check and never as facts.
 2. **Several documents.** Read PDF and Word files together with the message, with a source for every point, and show where they disagree.
-3. **Client answers.** Share the questions, collect replies, and update the brief with a history of what changed.
+3. **A link for the client.** The client answers and confirms on a page of their own, and the approval is recorded. Today the user copies messages by hand.
 
 ## Privacy
 
-The message goes to our server and then to Google Gemini, or to Groq if Gemini is busy. On Gemini's free plan, Google may use the text to improve its products, and people may review it. We do not store it or write it to logs. Remove names and private details first. BriefReady never contacts a client.
+The message and any reply go to our server and then to Google Gemini, or to Groq if Gemini is busy. On Gemini's free plan, Google may use the text to improve its products, and people may review it. We do not store it or write it to logs. Remove names and private details first. ScopeIntel never contacts a client.
 
 ## Team and disclosure
 

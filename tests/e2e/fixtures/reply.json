@@ -1,0 +1,31 @@
+{
+ "text": "Thanks! Small news: the opening has moved to 28 March. Priya will approve everything. Also can you add a page for our baking classes?",
+ "reading": {
+  "answers": [
+   {
+    "ref": "P6",
+    "quote": "Priya will approve everything.",
+    "settles": true,
+    "agrees": false,
+    "side": "none"
+   }
+  ],
+  "changes": [
+   {
+    "ref": "K3",
+    "quote": "the opening has moved to 28 March."
+   },
+   {
+    "ref": "K8",
+    "quote": "the opening has moved to 28 March."
+   }
+  ],
+  "additions": [
+   {
+    "text": "Add a page for our baking classes.",
+    "quote": "Also can you add a page for our baking classes?",
+    "category": "functional"
+   }
+  ]
+ }
+}

@@ -9,7 +9,7 @@ const priority = (w: number): Question["priority"] => (w >= 70 ? "high" : w >= 5
 
 const TECHNICAL = new Set<DecisionId>(["integrations", "performance", "security"]);
 /** A contradiction about one of these already asks the client for that decision. */
-const TOPIC: Partial<Record<string, RegExp>> = { deadline: /\bdates?\b/i, payment: /\bpay/i, pages: /\bpages?\b/i, budget: /\bbudget/i };
+export const TOPIC: Partial<Record<string, RegExp>> = { deadline: /\bdates?\b/i, payment: /\bpay/i, pages: /\bpages?\b/i, budget: /\bbudget/i };
 
 export function rankQuestions(input: {
   contradictions: (Contradiction & { question: string })[];
@@ -20,7 +20,7 @@ export function rankQuestions(input: {
   const out: Question[] = [];
   const add = (text: string, why: string, weight: number, related: Question["related"]) => {
     if (text && !out.some((q) => q.text.toLowerCase() === text.toLowerCase()))
-      out.push({ id: `q-${related.kind}-${related.id}`, text, why, weight, priority: priority(weight), related, origin: "client" });
+      out.push({ id: `q-${related.kind}-${related.id}`, text, why, weight, priority: priority(weight), related, origin: "client", answer: "" });
   };
 
   for (const c of input.contradictions) add(c.question, "The message says two different things, so work cannot start on either.", 100, { kind: "contradiction", id: c.id, label: c.summary });
@@ -43,11 +43,12 @@ export function rankQuestions(input: {
   return out.sort((a, b) => b.weight - a.weight);
 }
 
-/** A question is answered once its decision is settled or its contradiction resolved. */
+/** A question is answered once the point it asks about is settled. */
 export function isAnswered(b: Brief, q: Question): boolean {
   if (q.related.kind === "decision") return b.decisions.some((d) => d.id === q.related.id && (d.status === "confirmed" || d.status === "not_needed"));
   if (q.related.kind === "contradiction") return b.contradictions.some((c) => c.id === q.related.id && c.resolution.trim() !== "");
-  return false;
+  if (q.related.kind === "ambiguity") return b.ambiguities.some((a) => a.id === q.related.id && a.answer.trim() !== "");
+  return q.answer.trim() !== "";
 }
 
 /** Already covered by a shared guess the user has chosen to say out loud. */

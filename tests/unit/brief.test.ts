@@ -95,7 +95,7 @@ describe("questions", () => {
   });
   it("does not ask the client about the same thing twice, but keeps different questions", () => {
     const b = basicBrief(text("bakery"));
-    const ask = (id: string, kind: "decision" | "ambiguity", t: string) => ({ id, text: t, why: "", weight: 60, priority: "medium" as const, related: { kind, id, label: "" }, origin: "client" as const });
+    const ask = (id: string, kind: "decision" | "ambiguity", t: string) => ({ id, text: t, why: "", weight: 60, priority: "medium" as const, related: { kind, id, label: "" }, origin: "client" as const, answer: "" });
     b.questions = [
       ask("payment", "decision", "Should customers pay on the website, or pay when they collect or receive the cake?"),
       ask("a", "ambiguity", "When a customer orders a cake, should they pay on the website, or send a request that you confirm?"),

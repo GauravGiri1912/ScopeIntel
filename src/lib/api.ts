@@ -23,7 +23,7 @@ export function allow(key: string, limit: number, now = Date.now()): boolean {
 export async function handle<S extends z.ZodType>(req: Request, name: string, limit: number, schema: S, run: (input: z.infer<S>) => Promise<unknown>) {
   const origin = req.headers.get("origin");
   if (origin && new URL(origin).host !== req.headers.get("host")) return fail("forbidden", "Requests are only accepted from this website.", 403);
-  if (Number(req.headers.get("content-length") ?? 0) > MAX_REQUEST_CHARS * 4 + 2000) return fail("too_long", "That request is too long.", 413);
+  if (Number(req.headers.get("content-length") ?? 0) > MAX_REQUEST_CHARS * 12) return fail("too_long", "That request is too long.", 413);
 
   let body: unknown;
   try {

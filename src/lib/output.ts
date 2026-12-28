@@ -2,7 +2,7 @@
 import { settledCount } from "./blindspots";
 import { DECISION } from "./decisions";
 import { firstQuestions, isAnswered, openQuestions } from "./questions";
-import type { Brief, Origin, Requirement } from "./schema";
+import type { Brief, Evidence, Origin, Requirement } from "./schema";
 
 export const CATEGORY_LABEL: Record<Requirement["category"], string> = {
   functional: "Feature", non_functional: "Quality", constraint: "Limit", stakeholder: "People", technical: "Technical", exclusion: "Not wanted",
@@ -20,23 +20,30 @@ export function readBack(b: Brief): string {
   const told = b.requirements.filter((r) => r.status === "confirmed" && r.text.trim());
   const assume = b.blindSpots.filter((s) => s.kind === "shared" && s.include && s.assumption.trim() && !b.decisions.some((d) => d.id === s.decision && d.status === "confirmed"));
   const ask = firstQuestions(b);
-  const parts = ["Hi, thanks for your message. Before we start, we want to check that we understood you correctly."];
-  if (told.length) {
+  const last = b.replies.at(-1);
+  const noted = last ? b.history.filter((h) => h.reply === last.id) : [];
+  const parts = [noted.length ? "Hi, thanks for your reply. We have updated our notes." : "Hi, thanks for your message. Before we start, we want to check that we understood you correctly."];
+  if (noted.length) {
+    parts.push(["From your reply we noted:", ...noted.map((h) => h.kind === "answer" && h.after !== h.evidence.quote.replace(/\s+/g, " ").replace(/[.!]$/, "") ? `- Agreed: ${dot(h.after)}` : `- ${h.kind === "new" ? "New" : h.kind === "change" ? "Changed" : "Answered"}: “${h.evidence.quote.replace(/\s+/g, " ").replace(/[.!]$/, "")}”${h.kind === "change" && h.before ? `, instead of “${h.before.replace(/\s+/g, " ").replace(/[.!]$/, "")}”` : ""}`)].join("\n"));
+  } else if (told.length) {
     parts.push(["You told us:", ...told.slice(0, MAX_TOLD).map((r) => `- ${forClient(r)}`), ...(told.length > MAX_TOLD ? [`- And ${told.length - MAX_TOLD} more points, listed in the full brief.`] : [])].join("\n"));
   }
   if (assume.length) parts.push(["We would normally assume the following, so please correct us:", ...assume.map((s) => `- ${dot(s.assumption)}`)].join("\n"));
   if (ask.length) parts.push(["Only you can decide:", ...ask.map((q, i) => `${i + 1}. ${q.text.trim()}`)].join("\n"));
-  parts.push("Until you reply, we will treat the open points as “to be confirmed”. Thank you!");
+  parts.push(assume.length || ask.length || !noted.length ? "Until you reply, we will treat the open points as “to be confirmed”. Thank you!" : "We have no more questions for now. Please tell us if anything above is wrong. Thank you!");
   return parts.join("\n\n");
 }
 export const messageOf = (b: Brief) => b.message ?? readBack(b);
 
-export const SECTION_IDS = ["requirements", "ambiguities", "decisions", "contradictions", "deliverables", "questions", "assumptions", "source"] as const;
+export const SECTION_IDS = ["requirements", "ambiguities", "decisions", "contradictions", "deliverables", "questions", "assumptions", "changes", "source"] as const;
 export type SectionId = (typeof SECTION_IDS)[number];
+
+/** "reply 1", "reply 2": how a quote from a reply is labelled. */
+export const replyName = (b: Brief, msg: string) => `reply ${b.replies.findIndex((r) => r.id === msg) + 1}`;
 
 export function sectionText(b: Brief, id: SectionId): string {
   const lines: string[] = [];
-  const quote = (e: { quote: string } | null) => (e ? `\n  Client's words: “${e.quote.replace(/\s+/g, " ")}”` : "");
+  const quote = (e: Evidence | null) => (e ? `\n  Client's words${e.msg ? `, ${replyName(b, e.msg)}` : ""}: “${e.quote.replace(/\s+/g, " ")}”` : "");
   switch (id) {
     case "requirements": {
       const group = (status: Requirement["status"], title: string) => {
@@ -48,19 +55,19 @@ export function sectionText(b: Brief, id: SectionId): string {
       break;
     }
     case "ambiguities":
-      for (const a of b.ambiguities) lines.push(`- “${a.phrase}”${MARK[a.origin]}: ${a.explanation}\n  Why it matters: ${a.why}`);
+      for (const a of b.ambiguities) lines.push(`- “${a.phrase}”${MARK[a.origin]}: ${a.explanation}\n  ${a.answer.trim() ? `Meaning: ${a.answer}${a.answeredBy ? ` (client, ${replyName(b, a.answeredBy.msg ?? "")})` : " [answer added by you]"}` : `Why it matters: ${a.why}`}`);
       break;
     case "decisions":
       for (const d of b.decisions.filter((x) => x.status !== "not_needed"))
-        lines.push(`- ${DECISION[d.id].label}: ${d.status === "confirmed" ? `${d.answer}${d.origin === "client" ? "" : " [answer added by you]"}` : `To be confirmed${d.status === "unclear" && d.evidence ? ` (mentioned as “${d.evidence.quote.replace(/\s+/g, " ")}”)` : ""}`}`);
+        lines.push(`- ${DECISION[d.id].label}: ${d.status === "confirmed" ? `${d.answer}${d.origin === "client" ? (d.evidence?.msg ? ` (client, ${replyName(b, d.evidence.msg)})` : "") : " [answer added by you]"}` : `To be confirmed${d.status === "unclear" && d.evidence ? ` (mentioned as “${d.evidence.quote.replace(/\s+/g, " ")}”)` : ""}`}`);
       break;
     case "contradictions":
-      for (const c of b.contradictions) lines.push(`- ${c.summary}\n  “${c.a.quote}”\n  “${c.b.quote}”\n  ${c.resolution.trim() ? `Resolved by you: ${c.resolution}` : "To be confirmed"}`);
+      for (const c of b.contradictions) lines.push(`- ${c.summary}\n  “${c.a.quote}”\n  “${c.b.quote}”\n  ${c.resolution.trim() ? `${c.resolvedBy ? `Resolved by the client, ${replyName(b, c.resolvedBy.msg ?? "")}` : "Resolved by you"}: ${c.resolution}` : "To be confirmed"}`);
       break;
     case "deliverables": {
       const group = (basis: string[], title: string) => {
         const items = b.deliverables.filter((d) => basis.includes(d.basis) && d.text.trim());
-        if (items.length) lines.push(`### ${title}`, ...items.map((d) => `- [${d.done ? "x" : " "}] ${d.text} (${PRIORITY_LABEL[d.priority]} priority)${d.basis === "user" ? " [added by you]" : ""}`), "");
+        if (items.length) lines.push(`### ${title}`, ...items.map((d) => `- [${d.done ? "x" : " "}] ${d.text} (${PRIORITY_LABEL[d.priority]} priority)${d.basis === "user" ? " [added by you]" : ""}${d.flag ? `\n  Check: ${d.flag}` : ""}`), "");
       };
       group(["requested"], "Asked for by the client");
       group(["user"], "Added by you");
@@ -69,20 +76,23 @@ export function sectionText(b: Brief, id: SectionId): string {
     }
     case "questions":
       openQuestions(b).forEach((q, i) => lines.push(`${i + 1}. ${q.text}\n   Why: ${q.why} (${PRIORITY_LABEL[q.priority]} priority)`));
-      b.questions.filter((q) => isAnswered(b, q)).forEach((q) => lines.push(`- Answered: ${q.text}`));
+      b.questions.filter((q) => isAnswered(b, q)).forEach((q) => lines.push(`- Answered: ${q.text}${q.answer.trim() ? ` ${q.answer}` : ""}`));
       break;
     case "assumptions":
       for (const s of b.blindSpots.filter((x) => x.kind === "shared" && x.assumption.trim())) lines.push(`- ${DECISION[s.decision].label}: ${s.assumption} To be confirmed.`);
       break;
+    case "changes":
+      for (const h of b.history) lines.push(`- ${replyName(b, h.reply)}, ${h.at.slice(0, 10)}. ${h.kind === "new" ? "New request" : `${h.kind === "change" ? "Changed" : "Answered"}: ${h.label}`}\n  ${h.before ? `Before: ${h.before}\n  Now: ` : ""}${h.after}${h.effects.map((e) => `\n  Also: ${e}`).join("")}`);
+      break;
     case "source":
-      lines.push(b.source);
+      lines.push(b.source, ...b.replies.map((r, i) => `\n### Client's reply ${i + 1} (${r.at.slice(0, 10)})\n\n${r.text}`));
   }
   return lines.join("\n").trim();
 }
 
 const TITLES: Record<SectionId, string> = {
   requirements: "Requirements", ambiguities: "Vague wording", decisions: "Key decisions", contradictions: "Contradictions",
-  deliverables: "Deliverables", questions: "Questions for the client", assumptions: "Assumptions to check with the client", source: "Original request",
+  deliverables: "Deliverables", questions: "Questions for the client", assumptions: "Assumptions to check with the client", changes: "What changed after the client replied", source: "Original request",
 };
 
 export function briefText(b: Brief): string {

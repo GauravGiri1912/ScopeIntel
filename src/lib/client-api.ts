@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { DecisionId } from "./decisions";
-import { BlindSpotSchema, BriefSchema } from "./schema";
+import { BlindSpotSchema, BriefSchema, replyReadingSchema, type ReplyRequest } from "./schema";
 
 export class ApiError extends Error {
   constructor(readonly code: string, message: string) { super(message); }
@@ -24,6 +24,8 @@ async function post<T>(url: string, body: unknown, schema: z.ZodType<T>, signal?
 }
 export const requestBrief = (request: string, signal: AbortSignal) => post("/api/analyze", { request }, z.object({ brief: BriefSchema }), signal).then((r) => r.brief);
 export const requestBlindSpots = (request: string, open: DecisionId[]) => post("/api/blindspots", { request, open }, z.object({ blindSpots: z.array(BlindSpotSchema) })).then((r) => r.blindSpots);
+export const requestReply = (input: ReplyRequest, signal: AbortSignal) =>
+  post("/api/reply", input, z.object({ reading: replyReadingSchema(input.open.map((p) => p.ref), input.settled.map((p) => p.ref)) }), signal).then((r) => r.reading);
 
 export async function copyText(text: string): Promise<boolean> {
   try {

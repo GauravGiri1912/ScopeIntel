@@ -27,6 +27,31 @@ flowchart LR
 5. Five builders answer separately and in parallel. At least four must reply. `src/lib/blindspots.ts` compares the answers.
 6. `src/lib/output.ts` writes the client message and the copied text from templates. No new AI text enters after the checks.
 
+## When the client replies
+
+```mermaid
+flowchart LR
+  P[Client reply] --> R[AI points: this quote, that question]
+  R --> K[Code checks each quote]
+  K --> C[Cards: answer, change, new request]
+  C --> E[Preview: what else this affects]
+  E -- user accepts --> B[Brief and history]
+  B --> N[Next message to the client]
+```
+
+`src/lib/reply.ts` holds all of it, as plain functions without AI:
+
+| Rule | Reason |
+|---|---|
+| The AI returns references and quotes, never an answer text | A model cannot reword what the client decided |
+| Agreement counts only when the words do nothing but agree | In our first test, the model read "Priya approves the work" as agreement with "You personally give the final approval" |
+| For a contradiction, the words must not point to the other side | The wrong side would delete a real requirement |
+| A maybe puts a confirmed line in doubt and never replaces it | An uncertain change is not a change |
+| A sentence that gives the tool instructions never becomes a card | Nobody can accept it by habit |
+| Code also looks for clashes the AI missed: dates, budgets, yes against no | The same rules already find contradictions in the first message |
+
+Each requirement, decision and deliverable keeps the exact words it rests on. When those words change, code finds the other lines that rest on the same words, or repeat the same date or amount, and lowers them. It never rewrites them by guess. The preview shows this before the user accepts.
+
 ## AI providers
 
 One analysis makes one reader call and five builder calls. Providers are tried in this order:
@@ -76,8 +101,8 @@ Text that tries to give the tool instructions is never confirmed.
 
 | Folder | Contents |
 |---|---|
-| `src/app` | Pages and the two API routes |
-| `src/components` | Request form, workspace, blind spots, source view |
-| `src/lib` | Checks, decisions, brief, output, storage |
+| `src/app` | Pages and the three API routes |
+| `src/components` | Request form, workspace, client reply, blind spots, source view |
+| `src/lib` | Checks, decisions, brief, replies, output, storage |
 | `src/lib/ai` | Prompts, providers and the pipeline |
 | `tests` | `unit`, `e2e` and `live` |

@@ -6,9 +6,9 @@ export type Mark = "confirmed" | "unclear" | "missing" | "conflict";
 export const MARK_LABEL: Record<Mark, string> = { confirmed: "Confirmed", unclear: "Unclear", missing: "Missing", conflict: "Contradiction" };
 
 /** The same three symbols as in our plan: a tick, a question diamond and an empty dashed ring. */
-export function StatusMark({ kind, size = 22 }: { kind: Mark; size?: number }) {
+export function StatusMark({ kind, size = 22, label }: { kind: Mark; size?: number; label?: string }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="#2b1436" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0" role="img" aria-label={MARK_LABEL[kind]}>
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="#2b1436" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0" role="img" aria-label={label ?? MARK_LABEL[kind]}>
       {kind === "confirmed" && <><circle cx="12" cy="12" r="10" fill="#a5dcc6" /><path d="m7.5 12.3 3 3 6-6.3" /></>}
       {kind === "unclear" && <><path d="M12 1.6 22.4 12 12 22.4 1.6 12z" fill="#ffb52e" /><path d="M9.9 9.6a2.2 2.2 0 1 1 3 2c-.6.3-.9.7-.9 1.4M12 16v.1" /></>}
       {kind === "missing" && <circle cx="12" cy="12" r="9.6" fill="#fff" stroke="#c01b51" strokeWidth="2.4" strokeDasharray="4 4.6" />}
@@ -26,13 +26,16 @@ export const Icon = ({ name, size = 18 }: { name: keyof typeof PATHS; size?: num
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="-mt-0.5 shrink-0"><path d={PATHS[name]} /></svg>
 );
 
-export function CopyButton({ text, label = "Copy", what, className = "btn-quiet" }: { text: () => string; label?: string; what: string; className?: string }) {
+export function CopyButton({ text, label = "Copy", what, className = "btn-quiet", onCopied }: { text: () => string; label?: string; what: string; className?: string; onCopied?: (text: string) => void }) {
   const [state, setState] = useState<"idle" | "done" | "failed">("idle");
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
   return (
     <button type="button" className={className} aria-label={`${label}: ${what}`} onClick={async () => {
-      setState((await copyText(text())) ? "done" : "failed");
+      const copied = text();
+      const ok = await copyText(copied);
+      setState(ok ? "done" : "failed");
+      if (ok) onCopied?.(copied);
       clearTimeout(timer.current);
       timer.current = setTimeout(() => setState("idle"), 2200);
     }}>

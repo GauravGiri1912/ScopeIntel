@@ -21,7 +21,7 @@ export function assembleBrief(source: string, reading: Reading, meta: { engine: 
   const addConflict = (summary: string, a: Span, b: Span, question: string) => {
     if (overlaps(a, b)) return;
     const same = contradictions.some((c) => (overlaps(c.a, a) && overlaps(c.b, b)) || (overlaps(c.a, b) && overlaps(c.b, a)));
-    if (!same) contradictions.push({ id: newId("con"), summary: clean(summary), a: evidenceAt(source, a), b: evidenceAt(source, b), resolution: "", question: clean(question) });
+    if (!same) contradictions.push({ id: newId("con"), summary: clean(summary), a: evidenceAt(source, a), b: evidenceAt(source, b), resolution: "", resolvedBy: null, question: clean(question) });
   };
   for (const c of findConflicts(source)) addConflict(c.summary, c.a, c.b, c.question);
   for (const c of reading.contradictions) {
@@ -62,7 +62,7 @@ export function assembleBrief(source: string, reading: Reading, meta: { engine: 
     if (ambiguities.some((x) => x.evidence && overlaps(x.evidence, span))) continue;
     ambiguities.push({
       id: newId("amb"), phrase: slice(source, span), explanation: clean(a.explanation), why: clean(a.why), question: clean(a.question),
-      meanings: a.meanings.map(clean).filter(Boolean).slice(0, 4), evidence: evidenceAt(source, span), origin: "client",
+      meanings: a.meanings.map(clean).filter(Boolean).slice(0, 4), evidence: evidenceAt(source, span), origin: "client", answer: "", answeredBy: null,
     });
   }
   for (const s of sentences(source)) {
@@ -74,7 +74,7 @@ export function assembleBrief(source: string, reading: Reading, meta: { engine: 
       if (ambiguities.some((x) => x.phrase.toLowerCase() === slice(source, abs).toLowerCase())) continue;
       ambiguities.push({
         id: newId("amb"), phrase: slice(source, abs), explanation: term.explanation, why: term.why, question: questionFor(term, source, abs),
-        meanings: term.meanings, evidence: evidenceAt(source, abs), origin: "client",
+        meanings: term.meanings, evidence: evidenceAt(source, abs), origin: "client", answer: "", answeredBy: null,
       });
     }
   }
@@ -113,7 +113,7 @@ export function assembleBrief(source: string, reading: Reading, meta: { engine: 
     if (g?.status === "rejected") caught.push({ check: "found", claim: clean(x.text), result: "Marked as suggested, because its quote is not in the message." });
     const text = cap(clean(requested ? g.text : x.text));
     if (deliverables.some((y) => y.text.toLowerCase() === text.toLowerCase())) continue;
-    deliverables.push({ id: newId("del"), text, category: x.category, priority: x.priority, basis: requested ? "requested" : "suggested", evidence: requested ? g.evidence : null, done: false });
+    deliverables.push({ id: newId("del"), text, category: x.category, priority: x.priority, basis: requested ? "requested" : "suggested", evidence: requested ? g.evidence : null, done: false, flag: "" });
   }
   deliverables.sort((a, b) => Number(b.basis === "requested") - Number(a.basis === "requested"));
 
@@ -134,7 +134,7 @@ export function assembleBrief(source: string, reading: Reading, meta: { engine: 
     engine: meta.engine, model: meta.model, source,
     requirements, ambiguities: ambiguities.map(strip), decisions, contradictions: contradictions.map(strip), deliverables,
     questions: rankQuestions({ contradictions, ambiguities, decisions, custom }),
-    suggestions, caught, unused, blindSpots: [], blindSpotSource: "pending", message: null,
+    suggestions, caught, unused, blindSpots: [], blindSpotSource: "pending", message: null, sent: "", replies: [], history: [],
   };
 }
 

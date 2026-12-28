@@ -1,6 +1,6 @@
 # API
 
-Both routes accept JSON by `POST`, only from the app's own website. There is no public API key.
+All three routes accept JSON by `POST`, only from the app's own website. There is no public API key.
 
 ## `POST /api/analyze`
 
@@ -29,6 +29,29 @@ Both routes accept JSON by `POST`, only from the app's own website. There is no 
 ```
 
 `kind` is `shared` when all builders match and `split` when they differ.
+
+## `POST /api/reply`
+
+```json
+{
+  "reply": "Priya will approve everything. The opening has moved to 28 March.",
+  "message": "The message that was sent to the client",
+  "open": [{ "ref": "P1", "text": "Who approves the work. ...", "assumption": "" }],
+  "settled": [{ "ref": "K1", "text": "Deadline: before our opening on 14 March", "assumption": "" }]
+}
+```
+
+Limit: 15 calls in 10 minutes per address. Returns references and quotes only:
+
+```json
+{ "reading": {
+  "answers": [{ "ref": "P1", "quote": "Priya will approve everything.", "settles": true, "agrees": false, "side": "none" }],
+  "changes": [{ "ref": "K1", "quote": "The opening has moved to 28 March." }],
+  "additions": []
+} }
+```
+
+This is an **unchecked** reading. `checkReply` in `src/lib/reply.ts` runs in the browser against the current brief and decides what may be shown. The original request is not sent again.
 
 ## Errors
 

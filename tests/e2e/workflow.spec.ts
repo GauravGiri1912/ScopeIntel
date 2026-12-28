@@ -6,6 +6,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import bakery from "./fixtures/bakery.json";
 import conflict from "./fixtures/conflict.json";
+import reply from "./fixtures/reply.json";
 
 async function start(page: Page, fx: typeof bakery | typeof conflict = bakery) {
   await page.route("**/api/analyze", (r) => r.fulfill({ json: { brief: fx.brief } }));
@@ -127,4 +128,57 @@ test("no accessibility errors or sideways scrolling, and drafts are listed", asy
   await page.goto("/");
   await page.getByRole("link", { name: new RegExp(bakery.brief.title, "i") }).click();
   await expect(page.getByTestId("settled")).toBeVisible();
+});
+
+async function paste(page: Page, text = reply.text) {
+  await page.getByLabel("The client’s reply").fill(text);
+  await page.getByRole("button", { name: "Check the reply" }).click();
+}
+
+test("a reply is reviewed, accepted, undone and kept, and shows what else it affects", async ({ page }) => {
+  await start(page);
+  await expect(page.getByTestId("shared").first()).toBeVisible();
+  await page.route("**/api/reply", (r) => r.fulfill({ json: { reading: reply.reading } }));
+  const before = await page.getByTestId("settled").textContent();
+  await paste(page);
+  const cards = page.locator("[data-testid=proposal]");
+  await expect(cards).toHaveCount(3);
+  // Nothing changes before the user accepts.
+  expect(await page.getByTestId("settled").textContent()).toBe(before);
+
+  const change = cards.filter({ hasText: "Changes something already confirmed" });
+  await expect(change.locator("del")).toContainText("14 March");
+  await expect(change.getByTestId("effects")).toContainText("Deliverable");
+  await change.getByRole("button", { name: "Accept" }).click();
+  await expect(page.locator("#dec-deadline")).toContainText("28 March");
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.locator("#dec-deadline")).toContainText("14 March");
+  await change.getByRole("button", { name: "Accept" }).click();
+  await cards.filter({ hasText: "Who approves the work" }).getByRole("button", { name: "Accept" }).click();
+  await cards.filter({ hasText: "New request" }).getByRole("button", { name: "Skip" }).click();
+
+  await page.reload();
+  await expect(page.locator("#dec-approver")).toContainText("Priya will approve everything");
+  await expect(page.getByTestId("history")).toHaveCount(2);
+  await expect(page.getByRole("textbox", { name: "Message for the client" })).toHaveValue(/thanks for your reply[\s\S]*28 March[\s\S]*instead of/);
+  // The original stays exact, and the reply stands beside it.
+  expect(await page.getByTestId("source-text").evaluate((e) => e.textContent)).toBe(bakery.brief.source);
+  await expect(page.getByTestId("reply-text")).toContainText("the opening has moved to 28 March");
+  await page.locator("#dec-approver").getByTestId("quote").click();
+  await expect(page.locator("#active-quote")).toContainText("Priya will approve");
+  expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze()).violations.map((v) => `${v.id}: ${v.nodes[0].html}`)).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+});
+
+test("when the AI cannot read a reply, numbered answers still work", async ({ page }) => {
+  await start(page);
+  await expect(page.getByTestId("shared").first()).toBeVisible();
+  await page.route("**/api/reply", (r) => r.fulfill({ status: 503, json: { error: { code: "unavailable", message: "The AI service cannot be reached right now." } } }));
+  await page.getByRole("button", { name: "Copy message: client message" }).click();
+  await paste(page, "1. At most 65,000 including hosting\nThanks");
+  await expect(page.getByText("The AI service cannot be reached right now.")).toBeVisible();
+  await page.getByRole("button", { name: "Match numbered answers" }).click();
+  await expect(page.getByTestId("proposal")).toHaveCount(1);
+  await page.getByTestId("proposal").getByRole("button", { name: "Accept" }).click();
+  await expect(page.getByTestId("history")).toHaveCount(1);
 });

@@ -12,6 +12,7 @@ import { holdForReuse } from "@/lib/reuse";
 import type { Brief, Deliverable, Evidence, Origin, Question, Requirement } from "@/lib/schema";
 import { updateDraft, useDrafts, useSaveFailed } from "@/lib/store";
 import { BlindSpots } from "./blind-spots";
+import { ReplySection } from "./reply";
 import { SourcePane, type Focus } from "./source-pane";
 import { AddButton, CopyButton, Editable, Icon, RemoveButton, Select, StatusMark, type Mark } from "./ui";
 
@@ -42,14 +43,16 @@ function Editor({ brief: b }: { brief: Brief }) {
   const change: Change = useCallback((f) => { setUndo(null); updateDraft(b.id, f); }, [b.id]);
   const undoTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
-  const remove = (what: string, f: (b: Brief) => Brief) => {
+  /** Any step worth taking back: it keeps a snapshot and names what happened. */
+  const act = (what: string, f: (b: Brief) => Brief) => {
     setUndo({ what, before: b });
     clearTimeout(undoTimer.current);
     undoTimer.current = setTimeout(() => setUndo(null), 8000);
     updateDraft(b.id, f);
   };
+  const remove = (what: string, f: (b: Brief) => Brief) => act(`Removed ${what}`, f);
   const show = (e: Evidence) => {
-    setFocus({ start: e.start, end: e.end });
+    setFocus({ start: e.start, end: e.end, msg: e.msg });
     requestAnimationFrame(() => document.getElementById("active-quote")?.scrollIntoView({ block: "center" }));
   };
   const pick = (target: string) => {
@@ -80,9 +83,10 @@ function Editor({ brief: b }: { brief: Brief }) {
   const sections: [string, string, number | null][] = [
     ...(b.contradictions.length ? [["contradictions", "Contradictions", b.contradictions.filter((c) => !c.resolution.trim()).length] as [string, string, number]] : []),
     ["requirements", "Requirements", b.requirements.length], ["decisions", "Decisions", openDecs.length], ["blind-spots", "Blind spots", b.blindSpots.filter((s) => s.kind === "shared").length || null],
-    ["ambiguities", "Vague wording", b.ambiguities.length], ["deliverables", "Deliverables", b.deliverables.length], ["questions", "Questions", liveQuestions.length], ["message", "Client message", null],
+    ["ambiguities", "Vague wording", b.ambiguities.filter((a) => !a.answer.trim()).length], ["deliverables", "Deliverables", b.deliverables.length], ["questions", "Questions", liveQuestions.length], ["message", "Client message", null], ["reply", "Client reply", b.replies.at(-1)?.proposals.filter((p) => p.state === "open").length || null],
   ];
   const assumed = b.blindSpots.filter((s) => s.kind === "shared" && s.include && openDecs.some((d) => d.id === s.decision)).length;
+  const sent = (text: string) => updateDraft(b.id, (x) => ({ ...x, sent: text }));
   const copy = (sid: SectionId, what: string) => <CopyButton what={what} text={() => sectionText(b, sid)} />;
 
   return (
@@ -116,9 +120,10 @@ function Editor({ brief: b }: { brief: Brief }) {
           <div className="flex flex-col gap-4 lg:sticky lg:top-16 lg:max-h-[calc(100dvh-16.5rem)] lg:min-h-80 lg:self-start [&>section]:max-lg:max-h-80">
             <SourcePane brief={b} focus={focus} onPick={pick} onReuse={() => { holdForReuse(b.source); router.push("/"); }} />
             <div className="shrink-0 rounded-xl border-2 border-ink bg-mint-soft px-4 pt-3 pb-4">
-              <p className="font-bold">Your message to the client is ready</p>
+              <p className="font-bold">{b.history.length ? "Your next message is ready" : "Your message to the client is ready"}</p>
               <p className="text-[0.9375rem] text-ink-soft">{firstQuestions(b).length} {firstQuestions(b).length === 1 ? "question" : "questions"}{assumed > 0 && ` and ${assumed} ${assumed === 1 ? "assumption" : "assumptions"} to check`}.{blindSpotSource === "pending" && " Still looking for hidden guesses."}</p>
-              <div className="mt-2.5 flex gap-2"><CopyButton className="btn-main flex-1" label="Copy" what="message to the client" text={() => messageOf(b)} /><a href="#message" className="btn-line flex-1">Read and edit</a></div>
+              <div className="mt-2.5 flex gap-2"><CopyButton className="btn-main flex-1" label="Copy" what="message to the client" text={() => messageOf(b)} onCopied={sent} /><a href="#message" className="btn-line flex-1">Read and edit</a></div>
+              <a href="#reply" className="mt-2 inline-flex min-h-9 items-center font-bold underline underline-offset-4">Client replied? Paste the reply</a>
             </div>
           </div>
 
@@ -129,7 +134,8 @@ function Editor({ brief: b }: { brief: Brief }) {
                   <li key={c.id} id={c.id} className="flex gap-3 rounded-lg"><StatusMark kind={c.resolution.trim() ? "confirmed" : "conflict"} />
                     <div className="min-w-0 flex-1"><p className="font-semibold">{c.summary}</p>
                       <div className="my-1.5 flex flex-col items-start gap-1 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3"><Quote e={c.a} onShow={show} /><span className="font-bold text-rasp">vs</span><Quote e={c.b} onShow={show} /></div>
-                      <Answer label={`Answer for contradiction ${i + 1}`} placeholder="Type the client's answer" value={c.resolution} onChange={(resolution) => change((x) => ({ ...x, contradictions: x.contradictions.map((y) => (y.id === c.id ? { ...y, resolution } : y)) }))} />
+                      {c.resolvedBy && <div className="mb-1.5"><Quote e={c.resolvedBy} onShow={show} /></div>}
+                      <Answer label={`Answer for contradiction ${i + 1}`} placeholder="Type the client's answer" value={c.resolution} onChange={(resolution) => change((x) => ({ ...x, contradictions: x.contradictions.map((y) => (y.id === c.id ? { ...y, resolution, resolvedBy: null } : y)) }))} />
                     </div>
                   </li>))}</ul>
               </Section>)}
@@ -151,6 +157,7 @@ function Editor({ brief: b }: { brief: Brief }) {
                     <div className="grid min-w-0 flex-1 gap-x-6 gap-y-1.5 md:grid-cols-2">
                       <div className="min-w-0"><p className="font-semibold">{info.label}</p>
                         {d.evidence ? <Quote e={d.evidence} onShow={show} /> : <p className="text-[0.9375rem] text-muted">Not mentioned. {info.why}</p>}
+                        {d.status === "confirmed" && d.origin === "client" && d.evidence?.msg && d.note && <p>{d.answer} <span className="text-[0.9375rem] text-muted">{d.note}</span></p>}
                         {d.status === "unclear" && d.note && <p className="mt-0.5 text-[0.9375rem] text-muted">{d.note}</p>}</div>
                       {(d.status !== "confirmed" || d.origin !== "client") && <div className="flex items-start gap-1"><Answer label={`Answer for ${info.label}`} placeholder="To be confirmed" value={d.answer} onChange={setAnswer} />
                         {!d.answer && <button type="button" className="btn-quiet mt-0.5 text-sm whitespace-nowrap" onClick={() => remove(info.label, (x) => ({ ...x, decisions: x.decisions.map((y) => (y.id === d.id ? { ...y, status: "not_needed" } : y)) }))}>Not needed</button>}</div>}
@@ -158,7 +165,7 @@ function Editor({ brief: b }: { brief: Brief }) {
                   </li>);
               })}</ul>
               {b.decisions.some((d) => d.status === "not_needed") && <details className="mt-3 text-[0.9375rem]"><summary className="font-semibold text-muted">Probably not needed for this project</summary>
-                <ul className="mt-2 flex flex-wrap gap-2">{b.decisions.filter((d) => d.status === "not_needed").map((d) => <li key={d.id}><button type="button" title={d.note || undefined} className="rounded-md border border-line px-2.5 pt-1 pb-0.5 hover:border-ink" onClick={() => change((x) => ({ ...x, decisions: x.decisions.map((y) => (y.id === d.id ? { ...y, status: "missing" } : y)), questions: x.questions.some((q) => q.related.id === d.id) ? x.questions : [...x.questions, { id: `q-decision-${d.id}`, text: DECISION[d.id].question, why: DECISION[d.id].why, weight: DECISION[d.id].weight, priority: "medium", related: { kind: "decision", id: d.id, label: DECISION[d.id].label }, origin: "client" }] }))}>{DECISION[d.id].label}: add back</button></li>)}</ul></details>}
+                <ul className="mt-2 flex flex-wrap gap-2">{b.decisions.filter((d) => d.status === "not_needed").map((d) => <li key={d.id}><button type="button" title={d.note || undefined} className="rounded-md border border-line px-2.5 pt-1 pb-0.5 hover:border-ink" onClick={() => change((x) => ({ ...x, decisions: x.decisions.map((y) => (y.id === d.id ? { ...y, status: "missing" } : y)), questions: x.questions.some((q) => q.related.id === d.id) ? x.questions : [...x.questions, { id: `q-decision-${d.id}`, text: DECISION[d.id].question, why: DECISION[d.id].why, weight: DECISION[d.id].weight, priority: "medium", related: { kind: "decision", id: d.id, label: DECISION[d.id].label }, origin: "client", answer: "" }] }))}>{DECISION[d.id].label}: add back</button></li>)}</ul></details>}
             </Section>
 
             <BlindSpots b={b} change={change} action={b.blindSpots.some((s) => s.kind === "shared") ? copy("assumptions", "assumptions") : null} />
@@ -169,18 +176,20 @@ function Editor({ brief: b }: { brief: Brief }) {
                 const set = (p: Partial<typeof a>) => change((x) => ({ ...x, ambiguities: x.ambiguities.map((y) => (y.id === a.id ? { ...y, ...p, origin: y.origin === "client" ? "edited" : y.origin } : y)) }));
                 const q = b.questions.find((x) => x.related.kind === "ambiguity" && x.related.id === a.id);
                 return (
-                  <li key={a.id} id={a.id} className="flex gap-3 py-3.5"><StatusMark kind="unclear" />
+                  <li key={a.id} id={a.id} className="flex gap-3 py-3.5"><StatusMark kind={a.answer.trim() ? "confirmed" : "unclear"} />
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-baseline gap-x-3">{a.evidence ? <button type="button" onClick={() => show(a.evidence!)} className="text-left font-semibold underline decoration-mari decoration-2 underline-offset-4">“{a.phrase}”</button> : <Editable className="flex-1 font-semibold" label="Vague phrase" value={a.phrase} placeholder="The vague word or phrase" onChange={(phrase) => set({ phrase })} />}<OriginTag o={a.origin} /></div>
                       <Editable className="mt-1" label={`What is uncertain about ${a.phrase}`} value={a.explanation} placeholder="What is uncertain?" onChange={(explanation) => set({ explanation })} />
                       <div className="text-[0.9375rem] text-muted"><Editable label={`Why ${a.phrase} matters`} value={a.why} placeholder="Why does it matter?" onChange={(why) => set({ why })} /></div>
                       {a.meanings.length > 0 && <p className="mt-1 text-[0.9375rem]">Could mean: {a.meanings.map((m, i) => <span key={m}>{i > 0 && ", or "}<b className="font-semibold">{m.replace(/[.]$/, "").replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase())}</b></span>)}.</p>}
-                      {q && <p className="mt-1 text-[0.9375rem] text-ink-soft">Ask: {q.text}</p>}
+                      {q && !a.answer.trim() && <p className="mt-1 text-[0.9375rem] text-ink-soft">Ask: {q.text}</p>}
+                      {a.answeredBy && <div className="mt-1"><Quote e={a.answeredBy} onShow={show} /></div>}
+                      <div className="mt-1.5"><Answer label={`Answer for ${a.phrase || "vague phrase"}`} placeholder="What the client means" value={a.answer} onChange={(answer) => change((x) => ({ ...x, ambiguities: x.ambiguities.map((y) => (y.id === a.id ? { ...y, answer, answeredBy: null } : y)) }))} /></div>
                     </div>
                     <RemoveButton what={`“${a.phrase}”`} onClick={() => remove(`“${a.phrase}”`, (x) => ({ ...x, ambiguities: x.ambiguities.filter((y) => y.id !== a.id), questions: x.questions.filter((y) => y.related.id !== a.id) }))} />
                   </li>);
               })}</ul>
-              <AddButton onClick={() => change((x) => ({ ...x, ambiguities: [...x.ambiguities, { id: newId("amb"), phrase: "", explanation: "", why: "", meanings: [], evidence: null, origin: "user" }] }))}>Add a vague phrase</AddButton>
+              <AddButton onClick={() => change((x) => ({ ...x, ambiguities: [...x.ambiguities, { id: newId("amb"), phrase: "", explanation: "", why: "", meanings: [], evidence: null, origin: "user", answer: "", answeredBy: null }] }))}>Add a vague phrase</AddButton>
             </Section>
 
             <Section id="deliverables" title="Deliverables checklist" intro="Asked for by the client, and separately, work we suggest that they did not ask for." action={copy("deliverables", "deliverables")}>
@@ -191,28 +200,30 @@ function Editor({ brief: b }: { brief: Brief }) {
                   {items.length === 0 && <p className="text-muted">The client did not name anything specific to hand over.</p>}
                   <ul className="divide-y divide-line">{items.map((d) => <DeliverableRow key={d.id} d={d} change={change} remove={remove} show={show} />)}</ul></div>;
               })}
-              <AddButton onClick={() => change((x) => ({ ...x, deliverables: [...x.deliverables, { id: newId("del"), text: "", category: "build", priority: "medium", basis: "user", evidence: null, done: false }] }))}>Add a deliverable</AddButton>
+              <AddButton onClick={() => change((x) => ({ ...x, deliverables: [...x.deliverables, { id: newId("del"), text: "", category: "build", priority: "medium", basis: "user", evidence: null, done: false, flag: "" }] }))}>Add a deliverable</AddButton>
               {b.suggestions.length > 0 && <div className="mt-4 rounded-lg bg-paper px-4 py-3"><h3 className="font-bold">Ideas to raise with the client</h3><p className="text-sm text-muted">Made by AI. Not part of the brief unless you add them.</p>
                 <ul className="mt-2 space-y-2">{b.suggestions.map((s) => <li key={s.id} className="flex items-start justify-between gap-3"><span><b className="font-semibold">{s.text}</b> <span className="text-muted">{s.reason}</span></span>
-                  <button type="button" className="btn-quiet shrink-0" onClick={() => change((x) => ({ ...x, suggestions: x.suggestions.filter((y) => y.id !== s.id), deliverables: [...x.deliverables, { id: newId("del"), text: s.text, category: "build", priority: "low", basis: "user", evidence: null, done: false }] }))}><Icon name="plus" />Add</button></li>)}</ul></div>}
+                  <button type="button" className="btn-quiet shrink-0" onClick={() => change((x) => ({ ...x, suggestions: x.suggestions.filter((y) => y.id !== s.id), deliverables: [...x.deliverables, { id: newId("del"), text: s.text, category: "build", priority: "low", basis: "user", evidence: null, done: false, flag: "" }] }))}><Icon name="plus" />Add</button></li>)}</ul></div>}
             </Section>
 
             <Section id="questions" title="Questions for the client" intro="Most important first. The top five open questions go into your message." action={copy("questions", "questions")}>
               {b.questions.length === 0 && <p>No questions. Add one if you need to.</p>}
               <ol className="divide-y divide-line">{b.questions.map((q) => <QuestionRow key={q.id} b={b} q={q} change={change} remove={remove} />)}</ol>
-              <AddButton onClick={() => change((x) => ({ ...x, questions: [...x.questions, { id: newId("q"), text: "", why: "", weight: 50, priority: "medium", related: { kind: "user", id: "", label: "" }, origin: "user" }] }))}>Add a question</AddButton>
+              <AddButton onClick={() => change((x) => ({ ...x, questions: [...x.questions, { id: newId("q"), text: "", why: "", weight: 50, priority: "medium", related: { kind: "user", id: "", label: "" }, origin: "user", answer: "" }] }))}>Add a question</AddButton>
             </Section>
 
             <section id="message" aria-labelledby="message-title" className="rounded-xl border-2 border-ink bg-mint-soft">
               <div className="flex flex-wrap items-start justify-between gap-3 px-4 pt-4 sm:px-6 sm:pt-5"><div className="max-w-xl"><h2 id="message-title" className="text-xl font-bold">Message for the client</h2><p className="text-ink-soft">What they said, what you would assume, and what only they can decide. You send it yourself.</p></div>
-                <CopyButton className="btn-main" label="Copy message" what="client message" text={() => messageOf(b)} /></div>
+                <CopyButton className="btn-main" label="Copy message" what="client message" text={() => messageOf(b)} onCopied={sent} /></div>
               <div className="m-4 rounded-lg bg-white px-5 py-4 sm:mx-6 sm:mb-3"><Editable label="Message for the client" value={messageOf(b)} onChange={(message) => change((x) => ({ ...x, message }))} /></div>
               <p className="min-h-11 px-4 pb-3 text-[0.9375rem] text-ink-soft sm:px-6">{b.message === null ? "This updates when you edit the brief. Once you type here, it keeps your version." : <>You edited this message, so it no longer updates. <button type="button" className="font-bold underline" onClick={() => remove("your edited message", (x) => ({ ...x, message: null }))}>Rebuild it from the brief</button>{b.message !== readBack(b) && "."}</>}</p>
             </section>
+
+            <ReplySection b={b} change={change} act={act} show={show} />
           </div>
         </div>
 
-        {undo && <div role="status" className="fixed inset-x-4 bottom-4 z-30 mx-auto flex max-w-md items-center justify-between gap-3 rounded-lg bg-ink py-2 pr-2 pl-4 text-white shadow-lg"><span className="truncate">Removed {undo.what}</span>
+        {undo && <div role="status" className="fixed inset-x-4 bottom-4 z-30 mx-auto flex max-w-md items-center justify-between gap-3 rounded-lg bg-ink py-2 pr-2 pl-4 text-white shadow-lg"><span className="truncate">{undo.what}</span>
           <button type="button" className="btn shrink-0 text-mari hover:bg-white/10" onClick={() => { const { before } = undo; change((x) => ({ ...before, blindSpots: x.blindSpots, blindSpotSource: x.blindSpotSource })); }}><Icon name="undo" />Undo</button></div>}
       </div>
       <div className="print-only hidden">{briefText(b)}</div>
@@ -239,8 +250,8 @@ const Group = ({ mark, title, n, empty, children }: { mark: Mark; title: string;
   <div className="mb-4"><h3 className="flex items-center gap-2 border-b border-line pb-1.5 font-bold"><StatusMark kind={mark} />{title} <span className="font-normal text-muted tabular-nums">{n}</span></h3>{n === 0 && empty ? <p className="py-3 text-muted">{empty}</p> : <ul className="divide-y divide-line">{children}</ul>}</div>
 );
 const OriginTag = ({ o }: { o: Origin }) => (o === "client" ? null : <span className="rounded bg-ink/8 px-1.5 pt-0.5 text-xs font-semibold text-ink-soft">{o === "user" ? "Added by you" : "Edited by you"}</span>);
-const Quote = ({ e, onShow }: { e: Evidence; onShow: (e: Evidence) => void }) => (
-  <button type="button" data-testid="quote" onClick={() => onShow(e)} title="Show in the original request" className="flex max-w-full items-start gap-1.5 text-left text-[0.9375rem] text-ink-soft hover:text-ink hover:underline"><span className="pt-1 text-muted"><Icon name="quote" size={14} /></span><span className="min-w-0 break-words">{e.quote}</span></button>
+export const Quote = ({ e, onShow }: { e: Evidence; onShow: (e: Evidence) => void }) => (
+  <button type="button" data-testid="quote" onClick={() => onShow(e)} title={e.msg ? "Show in the client’s reply" : "Show in the original request"} className="flex max-w-full items-start gap-1.5 text-left text-[0.9375rem] text-ink-soft hover:text-ink hover:underline"><span className="pt-1 text-muted"><Icon name="quote" size={14} /></span><span className="min-w-0 break-words">{e.quote}</span></button>
 );
 const Answer = ({ value, onChange, label, placeholder }: { value: string; onChange: (v: string) => void; label: string; placeholder: string }) => (
   <input value={value} onChange={(e) => onChange(e.target.value)} aria-label={label} placeholder={placeholder} className="h-10 w-full min-w-0 rounded-md border border-line bg-paper px-3 pt-0.5 placeholder:text-muted hover:border-muted focus:border-ink focus:bg-white" />
@@ -274,6 +285,7 @@ function DeliverableRow({ d, change, remove, show }: { d: Deliverable; change: C
       <div className={`min-w-0 flex-1 ${d.done ? "text-muted line-through" : ""}`}>
         <Editable label="Deliverable" value={d.text} placeholder="What will you hand over?" onChange={(text) => set({ text })} />
         {d.evidence && <Quote e={d.evidence} onShow={show} />}
+        {d.flag && <p className="mt-1 rounded bg-mari-soft px-2.5 py-1 text-[0.9375rem]">{d.flag} <button type="button" className="font-bold underline" onClick={() => set({ flag: "" })}>Checked, keep it</button></p>}
       </div>
       <div className="flex shrink-0 flex-col gap-1.5 sm:flex-row"><Select label="Category" value={d.category} options={DELIVERABLE_LABEL} onChange={(category) => set({ category })} /><Select label="Priority" value={d.priority} options={{ high: "High", medium: "Medium", low: "Low" }} onChange={(priority) => set({ priority })} /></div>
       <RemoveButton what={d.text || "deliverable"} onClick={() => remove("a deliverable", (x) => ({ ...x, deliverables: x.deliverables.filter((y) => y.id !== d.id) }))} />

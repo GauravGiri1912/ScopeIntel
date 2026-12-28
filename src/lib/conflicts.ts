@@ -16,6 +16,17 @@ const NUM = "\\d{1,3}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|tw
 
 const at = (base: number, m: RegExpMatchArray): Span => ({ start: base + m.index!, end: base + m.index! + m[0].length });
 
+/** The dates and amounts in a text, in one comparable form. Used to find other lines that repeat a changed fact. */
+export function facts(text: string): Set<string> {
+  const out = new Set<string>();
+  for (const m of text.matchAll(DATE)) out.add(`${Number(m[1] ?? m[4])} ${(m[2] ?? m[3]).slice(0, 3).toLowerCase()}`);
+  for (const m of text.matchAll(AMOUNT)) {
+    const unit = (m[2] ?? m[4] ?? "").toLowerCase();
+    out.add(`amount ${toNumber(m[1] ?? m[3]) * (unit.startsWith("lakh") ? 100_000 : unit ? 1000 : 1)}`);
+  }
+  return out;
+}
+
 /** Contradictions plain code can prove. The AI reader may add others, which must also cite two real quotes. */
 export function findConflicts(source: string): Conflict[] {
   const out: Conflict[] = [];
