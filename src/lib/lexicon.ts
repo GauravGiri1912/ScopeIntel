@@ -80,11 +80,18 @@ export const VAGUE_TERMS: VagueTerm[] = [
     meanings: ["Formal and restrained", "Polished and detailed", "Like a specific example"],
   },
   {
-    pattern: /\b(?:around|about|approximately|approx\.?|roughly|circa|up to around)\s+(?=[$€£₹]|rs\.?\s?\d|inr|usd|\d)/i,
+    pattern: /\b(?:around|about|approximately|approx\.?|roughly|circa|up to around)\s+(?=[$€£₹]|rs\.?\s?\d|inr|usd|[\d,]+k?\s*(?:rupees|dollars|euros|pounds|usd|inr|lakhs?))/i,
     explanation: "An estimate and not a fixed figure.",
     why: "It is unclear how far above or below the figure is acceptable.",
     question: "Is that figure a firm limit, or is there some room?",
     meanings: ["A firm limit", "Some room either way", "A first guess"],
+  },
+  {
+    pattern: /\b(?:around|about|approximately|approx\.?|roughly|circa)\s+(?=\d)/i,
+    explanation: "An estimate and not an exact number.",
+    why: "It helps to know how much the number could grow.",
+    question: "Roughly how much could that number change in the first year?",
+    meanings: ["Close to exact", "Likely to grow", "A first guess"],
   },
   {
     pattern: /\b(?:and so on|and more|etc\.?|and stuff|things like that|the usual(?: stuff| features)?|standard features|all the features)\b/i,

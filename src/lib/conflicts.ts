@@ -78,7 +78,7 @@ export function findConflicts(source: string): Conflict[] {
     if (no && yes && g.name !== "hosting" && g.name !== "languages" && g.name !== "technology") {
       out.push({
         summary: `One part rules out ${g.name}, another asks for it.`, a: no, b: yes,
-        question: `One line says “${slice(source, no)}” and another says “${slice(source, yes)}”. Which is right?`,
+        question: `One line says “${slice(source, no).replace(/[.!]$/, "")}” and another says “${slice(source, yes).replace(/[.!]$/, "")}”. Which is right?`,
       });
     }
   }

@@ -245,3 +245,8 @@ export const DECISION: Record<DecisionId, Decision> = Object.fromEntries(
 ) as Record<DecisionId, Decision>;
 
 export const isBlocking = (id: DecisionId) => DECISION[id].weight >= 70;
+
+/** Nobody else can sensibly guess these, so they are always asked and never assumed. */
+export const CLIENT_ONLY = new Set<DecisionId>(["features", "deadline", "budget"]);
+/** A vague word only unsettles a decision when the word is about that decision. */
+export const VAGUE_MATTERS = new Set<DecisionId>(["deadline", "budget", "style", "performance", "security", "content"]);

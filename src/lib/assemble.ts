@@ -1,6 +1,6 @@
 /** Turns an untrusted reading into a checked brief. The same path is used for AI and Basic mode. */
 import { findConflicts } from "./conflicts";
-import { DECISION, DECISIONS, type DecisionId } from "./decisions";
+import { CLIENT_ONLY, DECISION, DECISIONS, VAGUE_MATTERS, type DecisionId } from "./decisions";
 import { evidenceAt, runGate } from "./gate";
 import { findVague, INSTRUCTION_LIKE } from "./lexicon";
 import { rankQuestions } from "./questions";
@@ -30,7 +30,8 @@ export function assembleBrief(source: string, reading: Reading, meta: { engine: 
     if (a && b) addConflict(c.summary, a, b, c.question);
     else caught.push({ check: "found", claim: clean(c.summary), result: "Dropped. A contradiction needs two real quotes." });
   }
-  const conflictSpans = contradictions.flatMap((c) => [c.a, c.b]);
+  // A clash on a short detail such as a date affects the whole sentence that contains it.
+  const conflictSpans = contradictions.flatMap((c) => [c.a, c.b]).map((s) => (s.end - s.start < 25 ? sentenceAt(source, s) : s));
 
   /* Requirements */
   const requirements: Requirement[] = [];
@@ -94,9 +95,10 @@ export function assembleBrief(source: string, reading: Reading, meta: { engine: 
       return base;
     }
     if (touches(g.evidence, conflictSpans)) return { ...base, status: "unclear", evidence: g.evidence, note: "Two parts of the message disagree." };
-    if (g.status === "unclear" || r.state === "unclear") {
+    const lowered = g.status === "unclear" && (g.check !== "vague" || VAGUE_MATTERS.has(d.id));
+    if (lowered || r.state === "unclear") {
       if (r.state === "stated") caught.push({ check: g.check ?? "vague", claim: `${d.label} is settled`, result: `Lowered to Unclear. ${g.note}` });
-      return { ...base, status: "unclear", evidence: g.evidence, note: g.note || clean(r.reason) };
+      return { ...base, status: "unclear", evidence: g.evidence, note: (lowered && g.note) || clean(r.reason) };
     }
     return { ...base, status: "confirmed", answer: clean(g.evidence.quote), evidence: g.evidence };
   });
@@ -106,7 +108,8 @@ export function assembleBrief(source: string, reading: Reading, meta: { engine: 
   for (const x of reading.deliverables) {
     if (!x.text.trim()) continue;
     const g = x.quote.trim() ? runGate(x, source) : null;
-    const requested = !!g && g.status !== "rejected";
+    // Unlike a requirement, a reworded deliverable makes no sense as a quote, so it becomes a suggestion.
+    const requested = !!g && g.status !== "rejected" && !g.reworded;
     if (g?.status === "rejected") caught.push({ check: "found", claim: clean(x.text), result: "Marked as suggested, because its quote is not in the message." });
     const text = cap(clean(requested ? g.text : x.text));
     if (deliverables.some((y) => y.text.toLowerCase() === text.toLowerCase())) continue;
@@ -137,4 +140,7 @@ export function assembleBrief(source: string, reading: Reading, meta: { engine: 
 
 /** Decisions the five builders can usefully be asked about. */
 export const openDecisions = (b: Pick<Brief, "decisions">): DecisionId[] =>
-  b.decisions.filter((d) => (d.status === "missing" || d.status === "unclear") && DECISION[d.id].options.length > 0).map((d) => d.id);
+  b.decisions
+    // If the client mentioned it, ask them. Content is the exception, because people settle photos and forget the text.
+    .filter((d) => (d.status === "missing" || (d.status === "unclear" && d.id === "content")) && !CLIENT_ONLY.has(d.id) && DECISION[d.id].options.length > 0)
+    .map((d) => d.id);

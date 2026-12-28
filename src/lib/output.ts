@@ -12,6 +12,9 @@ const MARK: Record<Origin, string> = { client: "", edited: " [edited by you]", u
 const dot = (s: string) => (/[.!?]$/.test(s.trim()) ? s.trim() : `${s.trim()}.`);
 const MAX_TOLD = 7;
 
+/** The brief talks about "the client", but this message is for them, so quote their own words instead. */
+const forClient = (r: Requirement) => (/\bclient/i.test(r.text) && r.evidence ? `“${r.evidence.quote.replace(/\s+/g, " ").replace(/[.!]$/, "")}”` : dot(r.text));
+
 /** The Read-Back: one message for the client, in three parts. */
 export function readBack(b: Brief): string {
   const told = b.requirements.filter((r) => r.status === "confirmed" && r.text.trim());
@@ -19,7 +22,7 @@ export function readBack(b: Brief): string {
   const ask = firstQuestions(b);
   const parts = ["Hi, thanks for your message. Before we start, we want to check that we understood you correctly."];
   if (told.length) {
-    parts.push(["You told us:", ...told.slice(0, MAX_TOLD).map((r) => `- ${dot(r.text)}`), ...(told.length > MAX_TOLD ? [`- And ${told.length - MAX_TOLD} more points, listed in the full brief.`] : [])].join("\n"));
+    parts.push(["You told us:", ...told.slice(0, MAX_TOLD).map((r) => `- ${forClient(r)}`), ...(told.length > MAX_TOLD ? [`- And ${told.length - MAX_TOLD} more points, listed in the full brief.`] : [])].join("\n"));
   }
   if (assume.length) parts.push(["We would normally assume the following, so please correct us:", ...assume.map((s) => `- ${dot(s.assumption)}`)].join("\n"));
   if (ask.length) parts.push(["Only you can decide:", ...ask.map((q, i) => `${i + 1}. ${q.text.trim()}`)].join("\n"));

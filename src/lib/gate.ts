@@ -47,7 +47,7 @@ export function findAddition(claim: string, context: string, source: string): st
   // Too little in common with the sentence it cites.
   const words = [...new Set(stems(claim))].filter((w) => !STOP.has(w));
   const shared = words.filter((w) => [...contextStems].some((c) => c === w || (w.length > 3 && c.length > 3 && (c.startsWith(w) || w.startsWith(c)))));
-  if (words.length >= 3 && shared.length / words.length < 0.34) return words.filter((w) => !shared.includes(w)).slice(0, 2).join(", ");
+  if (words.length >= 3 && shared.length / words.length < 0.25) return words.filter((w) => !shared.includes(w)).slice(0, 2).join(", ");
   return null;
 }
 

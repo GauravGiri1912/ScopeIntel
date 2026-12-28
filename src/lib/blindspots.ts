@@ -16,6 +16,8 @@ export const BUILDERS = [
 
 /** Below this many plans, agreement says too little. */
 export const MIN_PLANS = 4;
+/** A client will not read a long list, so only the assumptions that matter most start switched on. */
+export const MAX_ASSUMPTIONS = 6;
 
 export const planSchema = (open: DecisionId[]) =>
   z.object(Object.fromEntries(open.map((id) => [id, z.enum(DECISION[id].options.map((o) => o.id) as [string, ...string[]])])));
@@ -25,11 +27,13 @@ export const optionOf = (id: DecisionId, option: string) => DECISION[id].options
 
 export function comparePlans(open: DecisionId[], plans: Plan[]): BlindSpot[] {
   if (plans.length < MIN_PLANS) return [];
-  return open.map((decision) => {
+  const spots = open.map((decision) => {
     const votes = plans.map((p) => ({ builder: p.builder, option: p.choices[decision] }));
     const shared = votes.every((v) => v.option === votes[0].option);
-    return { decision, kind: shared ? "shared" : "split", votes, assumption: shared ? optionOf(decision, votes[0].option)!.assume : "", include: shared } satisfies BlindSpot;
+    return { decision, kind: shared ? "shared" : "split", votes, assumption: shared ? optionOf(decision, votes[0].option)!.assume : "", include: false } satisfies BlindSpot as BlindSpot;
   });
+  const top = spots.filter((s) => s.kind === "shared").sort((a, b) => DECISION[b.decision].weight - DECISION[a.decision].weight).slice(0, MAX_ASSUMPTIONS);
+  return spots.map((s) => ({ ...s, include: top.includes(s) }));
 }
 
 /**
