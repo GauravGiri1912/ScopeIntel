@@ -3,7 +3,9 @@ import { defineConfig, devices } from "@playwright/test";
 const external = process.env.BASE_URL;
 export default defineConfig({
   testDir: "tests/e2e",
-  timeout: 30_000,
+  // These tests check behaviour, not speed, so a slow computer gets time to finish.
+  timeout: 120_000,
+  expect: { timeout: 30_000 },
   fullyParallel: true,
   workers: 3,
   reporter: "list",

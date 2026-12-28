@@ -17,6 +17,8 @@ The Claude runs used the local `claude-cli` provider, not an API key.
 
 Browser tests use answers recorded from real AI runs, so they are repeatable and free. They run without a key, which tests the "AI is not available" path for real.
 
+Browser tests passed 14 of 14 in the last three runs, from a clean clone. Several earlier runs that day failed 1 to 5 tests because the first page loads stalled for 10 seconds or more. We could not find the cause. Outside the test runner, the server opened a brief page in under 1 second and a browser showed the finished brief in 1 to 2 seconds. The time limits are now longer. No check was removed.
+
 ## Cases covered
 
 | Case | Where |
