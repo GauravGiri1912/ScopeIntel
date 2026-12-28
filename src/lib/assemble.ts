@@ -2,7 +2,7 @@
 import { findConflicts } from "./conflicts";
 import { CLIENT_ONLY, DECISION, DECISIONS, VAGUE_MATTERS, type DecisionId } from "./decisions";
 import { evidenceAt, runGate } from "./gate";
-import { findVague, INSTRUCTION_LIKE } from "./lexicon";
+import { findVague, questionFor, INSTRUCTION_LIKE } from "./lexicon";
 import { rankQuestions } from "./questions";
 import type { Ambiguity, Brief, Caught, Contradiction, DecisionState, Deliverable, Evidence, Reading, Requirement } from "./schema";
 import { locate, overlaps, sentenceAt, sentences, slice, type Span } from "./text";
@@ -73,7 +73,7 @@ export function assembleBrief(source: string, reading: Reading, meta: { engine: 
       if (ambiguities.some((x) => x.evidence && overlaps(x.evidence, abs))) continue;
       if (ambiguities.some((x) => x.phrase.toLowerCase() === slice(source, abs).toLowerCase())) continue;
       ambiguities.push({
-        id: newId("amb"), phrase: slice(source, abs), explanation: term.explanation, why: term.why, question: term.question,
+        id: newId("amb"), phrase: slice(source, abs), explanation: term.explanation, why: term.why, question: questionFor(term, source, abs),
         meanings: term.meanings, evidence: evidenceAt(source, abs), origin: "client",
       });
     }

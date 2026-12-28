@@ -4,13 +4,16 @@ Results from 28 December 2026 on one Windows 11 computer. The public link was no
 
 | Check | Result |
 |---|---|
-| Unit tests (`npm test`) | 47 of 47 passed |
+| Unit tests (`npm test`) | 53 of 53 passed |
 | Browser tests (`npm run test:e2e`) | 14 of 14 passed: 7 workflows on desktop and phone sizes in Chromium |
-| Real AI (`npm run test:live`) | 6 of 6 requests passed, in each of three runs |
+| Real AI, Gemini free plan (`npm run test:live`) | 6 of 6 requests passed in the final run |
+| Real AI, Claude | 6 of 6 requests passed, in each of three earlier runs |
 | Types, lint, production build | No errors |
 | `npm audit --omit=dev` | 0 known vulnerabilities |
 
-The real AI runs used Claude through the local `claude-cli` provider, not an API key. In the latest run, with six requests and the browser tests running at the same time, analysis took 18 to 33 seconds and the blind-spot check 7 to 21 seconds.
+In the final Gemini run, analysis took 11 to 24 seconds and the blind-spot check 2 to 15 seconds. Two earlier Gemini runs each passed 5 of 6: the long shop request returned too few separate points. We improved the instructions and did not change the test. That request then went from 9 points to 20. In some runs Gemini was busy, and its backup model answered instead.
+
+The Claude runs used the local `claude-cli` provider, not an API key.
 
 Browser tests use answers recorded from real AI runs, so they are repeatable and free. They run without a key, which tests the "AI is not available" path for real.
 
@@ -33,7 +36,7 @@ Browser tests use answers recorded from real AI runs, so they are repeatable and
 ## Not tested yet
 
 - The Claude API with a real key
-- Gemini
+- Groq with a real key
 - The public deployment
 - Real phones, Safari and Firefox
 - Screen readers, beyond the automatic checks

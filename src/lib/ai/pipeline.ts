@@ -3,19 +3,19 @@ import { BUILDERS, comparePlans, MIN_PLANS, planSchema, type Plan } from "../bli
 import type { DecisionId } from "../decisions";
 import { ReadingSchema, type BlindSpot, type Brief } from "../schema";
 import { builderPrompt, builderSystem, readerPrompt, READER_SYSTEM } from "./prompts";
-import { AIError, generateValid, type AIProvider } from "./provider";
+import { AIError, generateFirst, type AIProvider } from "./provider";
 
-export async function analyze(ai: AIProvider, request: string, signal: AbortSignal): Promise<Brief> {
-  const reading = await generateValid(ai, { tier: "reader", system: READER_SYSTEM, prompt: readerPrompt(request), schema: ReadingSchema, signal });
-  return assembleBrief(request, reading, { engine: "ai", model: ai.model("reader") });
+export async function analyze(ai: AIProvider[], request: string, signal: AbortSignal): Promise<Brief> {
+  const { data: reading, model } = await generateFirst(ai, { tier: "reader", system: READER_SYSTEM, prompt: readerPrompt(request), schema: ReadingSchema, signal });
+  return assembleBrief(request, reading, { engine: "ai", model });
 }
 
-export async function findBlindSpots(ai: AIProvider, request: string, open: DecisionId[], signal: AbortSignal): Promise<BlindSpot[]> {
+export async function findBlindSpots(ai: AIProvider[], request: string, open: DecisionId[], signal: AbortSignal): Promise<BlindSpot[]> {
   const schema = planSchema(open);
   const results = await Promise.allSettled(
     BUILDERS.map(async (b): Promise<Plan> => ({
       builder: b.id,
-      choices: (await generateValid(ai, { tier: "builder", system: builderSystem(b.persona), prompt: builderPrompt(request, open), schema, signal })) as Record<string, string>,
+      choices: (await generateFirst(ai, { tier: "builder", system: builderSystem(b.persona), prompt: builderPrompt(request, open), schema, signal })).data as Record<string, string>,
     })),
   );
   const plans = results.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));

@@ -12,8 +12,8 @@ const MARK: Record<Origin, string> = { client: "", edited: " [edited by you]", u
 const dot = (s: string) => (/[.!?]$/.test(s.trim()) ? s.trim() : `${s.trim()}.`);
 const MAX_TOLD = 7;
 
-/** The brief talks about "the client", but this message is for them, so quote their own words instead. */
-const forClient = (r: Requirement) => (/\bclient/i.test(r.text) && r.evidence ? `“${r.evidence.quote.replace(/\s+/g, " ").replace(/[.!]$/, "")}”` : dot(r.text));
+/** The brief may say "the client" or "I", but this message is for the client, so quote their own words instead. */
+const forClient = (r: Requirement) => (/\b(?:clients?|I|we|we’ll|our|us|my|me)\b/i.test(r.text) && r.evidence ? `“${r.evidence.quote.replace(/\s+/g, " ").replace(/[.!]$/, "")}”` : dot(r.text));
 
 /** The Read-Back: one message for the client, in three parts. */
 export function readBack(b: Brief): string {

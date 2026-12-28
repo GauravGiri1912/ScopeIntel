@@ -27,6 +27,18 @@ flowchart LR
 5. Five builders answer separately and in parallel. At least four must reply. `src/lib/blindspots.ts` compares the answers.
 6. `src/lib/output.ts` writes the client message and the copied text from templates. No new AI text enters after the checks.
 
+## AI providers
+
+One analysis makes one reader call and five builder calls. Providers are tried in this order:
+
+| Order | Reader | Builders |
+|---|---|---|
+| 1. Gemini | `gemini-3.5-flash-lite` | `gemini-3.1-flash-lite` |
+| 2. Gemini backup | `gemini-3.1-flash-lite` | `gemini-3.5-flash-lite` |
+| 3. Groq | `openai/gpt-oss-120b` | `openai/gpt-oss-20b` |
+
+The next one is tried when a provider is busy, slow, or gives a malformed answer twice. A refusal is final. Gemini's free plan allowed 15 calls a minute for each model on 28 December 2026, so the work is spread over two models. Larger Flash models took 18 seconds or more for one word that day. If `ANTHROPIC_API_KEY` is set, Claude replaces both Gemini steps.
+
 ## Proof Gate
 
 | Check | Result when it fails |

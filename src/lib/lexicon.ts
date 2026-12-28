@@ -83,31 +83,38 @@ export const VAGUE_TERMS: VagueTerm[] = [
     pattern: /\b(?:around|about|approximately|approx\.?|roughly|circa|up to around)\s+(?=[$€£₹]|rs\.?\s?\d|inr|usd|[\d,]+k?\s*(?:rupees|dollars|euros|pounds|usd|inr|lakhs?))/i,
     explanation: "An estimate and not a fixed figure.",
     why: "It is unclear how far above or below the figure is acceptable.",
-    question: "Is that figure a firm limit, or is there some room?",
+    question: "You wrote “{phrase}”. Is that a firm limit, or is there some room?",
     meanings: ["A firm limit", "Some room either way", "A first guess"],
   },
   {
     pattern: /\b(?:around|about|approximately|approx\.?|roughly|circa)\s+(?=\d)/i,
     explanation: "An estimate and not an exact number.",
     why: "It helps to know how much the number could grow.",
-    question: "Roughly how much could that number change in the first year?",
+    question: "You wrote “{phrase}”. Roughly how much could that change in the first year?",
     meanings: ["Close to exact", "Likely to grow", "A first guess"],
   },
   {
     pattern: /\b(?:and so on|and more|etc\.?|and stuff|things like that|the usual(?: stuff| features)?|standard features|all the features)\b/i,
     explanation: "Leaves the list open, so the scope has no edge.",
     why: "Open lists are where extra unpaid work begins.",
-    question: "Could you list everything you expect here, so nothing is missed?",
+    question: "You wrote “{phrase}”. Could you list everything you expect, so nothing is missed?",
     meanings: ["Only the items listed", "The items listed plus a few more", "Everything a similar product has"],
   },
   {
     pattern: /\b(?:some|several|a few|many|lots of|various)\s+(?:pages?|products?|users?|features?|items?|languages?|reports?|locations?)\b/i,
     explanation: "No number is given.",
     why: "Quantity directly affects time and price.",
-    question: "Roughly how many?",
+    question: "You wrote “{phrase}”. Roughly how many?",
     meanings: ["Fewer than 5", "5 to 20", "More than 20"],
   },
 ];
+
+/** Puts the client's own words into a fixed question, so it makes sense on its own. */
+export function questionFor(term: VagueTerm, source: string, span: Span): string {
+  const phrase = source.slice(span.start, span.end);
+  const withNumber = source.slice(span.start).match(/^\p{L}+(?: \p{L}+)?\s+(?:[$€£₹]\s?|(?:rs\.?|inr|usd)\s?)[\d,.]*\d(?:k\b)?|^\p{L}+\s+\d[\d,]*(?:\s\p{L}+)?/iu)?.[0];
+  return term.question.replace("{phrase}", () => withNumber ?? phrase);
+}
 
 const MEASURE = /\d+(?:[.,]\d+)?\s*(?:ms|milliseconds?|s\b|secs?|seconds?|minutes?|hours?|days?|weeks?|months?|%|users?|visitors?|customers?|requests?|orders?|k\b)|[$€£₹]\s?\d|\b(?:rs\.?|inr|usd)\s?\d|\d\s*(?:rupees|dollars|euros|pounds|usd|inr)/i;
 

@@ -7,6 +7,10 @@ export const MAX_FIRST_QUESTIONS = 5;
 
 const priority = (w: number): Question["priority"] => (w >= 70 ? "high" : w >= 56 ? "medium" : "low");
 
+const TECHNICAL = new Set<DecisionId>(["integrations", "performance", "security"]);
+/** A contradiction about one of these already asks the client for that decision. */
+const TOPIC: Partial<Record<string, RegExp>> = { deadline: /\bdates?\b/i, payment: /\bpay/i, pages: /\bpages?\b/i, budget: /\bbudget/i };
+
 export function rankQuestions(input: {
   contradictions: (Contradiction & { question: string })[];
   ambiguities: (Ambiguity & { question: string })[];
@@ -30,7 +34,9 @@ export function rankQuestions(input: {
     const cause = d.evidence && input.ambiguities.filter((a) => a.evidence && overlaps(a.evidence, d.evidence!));
     if (cause) cause.forEach((a) => covered.add(a.id));
     const text = input.custom.get(d.id) || (cause && cause.length === 1 ? cause[0].question : "") || info.question;
-    add(text, info.why, info.weight, { kind: "decision", id: d.id, label: info.label });
+    // Technical points the client never mentioned are listed, but should not push out plain questions.
+    const weight = d.status === "missing" && TECHNICAL.has(d.id) ? Math.min(info.weight, 50) : info.weight;
+    add(text, info.why, weight, { kind: "decision", id: d.id, label: info.label });
   }
   for (const a of input.ambiguities) if (!covered.has(a.id)) add(a.question, a.why, 57, { kind: "ambiguity", id: a.id, label: `“${a.phrase}”` });
 
@@ -53,11 +59,12 @@ export const openQuestions = (b: Brief) => b.questions.filter((q) => q.text.trim
 const FILLER = new Set(stems("a an the of to in on at for and or with is are be it this that they them we our you your i my as by from will should must need want have has do does can could would like when what which who how where mean say one"));
 const subject = (q: Question) => new Set(stems(q.text).filter((s) => !FILLER.has(s)));
 
-/** True when a question about vague wording mostly repeats one that is already being asked. */
+/** True when a question mostly repeats one already being asked. A decision is compared only with contradictions, because decisions differ from each other. */
 function repeats(q: Question, asked: Question[]): boolean {
-  if (q.related.kind !== "ambiguity") return false;
   const mine = subject(q);
   return asked.some((a) => {
+    if (q.related.kind !== "ambiguity" && a.related.kind !== "contradiction") return false;
+    if (a.related.kind === "contradiction" && q.related.kind === "decision" && TOPIC[q.related.id]?.test(a.text)) return true;
     const other = subject(a);
     const shared = [...mine].filter((s) => other.has(s)).length;
     return shared >= 3 && shared >= Math.min(mine.size, other.size) / 2;

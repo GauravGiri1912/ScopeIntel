@@ -76,7 +76,7 @@ export function Home() {
         {busy && (
           <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3 rounded-xl bg-mint-soft px-5 py-4">
             <div className="thinking flex -space-x-1">{BUILDERS.map((b) => <BuilderFace key={b.id} id={b.id} size={32} />)}</div>
-            <div className="min-w-0 flex-1"><p className="font-bold">Reading the message and checking every quote</p><p className="text-sm text-ink-soft">This usually takes 20 to 40 seconds. <span aria-hidden="true" className="tabular-nums">{seconds}s so far.</span></p></div>
+            <div className="min-w-0 flex-1"><p className="font-bold">Reading the message and checking every quote</p><p className="text-sm text-ink-soft">This usually takes 10 to 40 seconds. <span aria-hidden="true" className="tabular-nums">{seconds}s so far.</span></p></div>
             <button type="button" className="btn-line" onClick={() => { abort.current?.abort(); setBusy(false); }}>Cancel</button>
           </div>
         )}
@@ -95,7 +95,7 @@ export function Home() {
         <span className="mr-1 text-muted">Or try an example:</span>
         {SAMPLES.map((s) => <button key={s.id} type="button" disabled={!ready} onClick={() => { setText(s.text); setError(null); box.current?.focus(); }} className="min-h-10 rounded-lg border border-ink/20 bg-white px-3 pt-0.5 text-[0.9375rem] font-semibold hover:border-ink">{s.label}</button>)}
       </div>}
-      <p className="mt-5 max-w-3xl text-sm text-muted">Remove names and private details first. We don’t store requests: drafts stay in this browser. The text is sent to our AI provider, which may keep it for a limited time.</p>
+      <p className="mt-5 max-w-3xl text-sm text-muted">Remove names and private details first. We don’t store requests: drafts stay in this browser. The text goes to Google Gemini, or to Groq if Gemini is busy. Google may use it to improve its products, and people may review it.</p>
 
       <Drafts />
     </div>

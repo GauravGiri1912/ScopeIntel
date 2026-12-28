@@ -81,6 +81,18 @@ describe("questions", () => {
     expect(isAnswered(b, q)).toBe(true);
     expect(readBack(b)).not.toContain(q.text);
   });
+  it("puts the client's words into fixed questions, so each makes sense alone", () => {
+    const b = basicBrief("We need a site for our shop. Budget is around ₹60,000. We have about 140 products. We want some pages.");
+    const all = b.questions.map((q) => q.text).join(" ");
+    expect(all).toContain("“around ₹60,000”");
+    expect(all).toContain("“about 140 products”");
+    expect(all).not.toContain("{phrase}");
+  });
+  it("quotes the client instead of speaking as the client", () => {
+    const b = basicBrief(text("bakery"));
+    b.requirements = [{ ...b.requirements[0], status: "confirmed", text: "Only I should be able to change prices.", evidence: { quote: "only I should be able to change prices", start: 0, end: 37 } }];
+    expect(readBack(b)).toContain("- “only I should be able to change prices”");
+  });
   it("does not ask the client about the same thing twice, but keeps different questions", () => {
     const b = basicBrief(text("bakery"));
     const ask = (id: string, kind: "decision" | "ambiguity", t: string) => ({ id, text: t, why: "", weight: 60, priority: "medium" as const, related: { kind, id, label: "" }, origin: "client" as const });
@@ -91,6 +103,12 @@ describe("questions", () => {
     ];
     expect(firstQuestions(b).map((q) => q.id)).toEqual(["payment", "b"]);
     expect(b.questions).toHaveLength(3);
+    b.questions = [
+      { ...ask("c", "decision", "You mention both “10 April” and “2 April”. Which date should we work to?"), related: { kind: "contradiction", id: "c", label: "" } },
+      ask("deadline", "decision", "What is the firm deadline?"),
+      ask("budget", "decision", "What is your budget for this project?"),
+    ];
+    expect(firstQuestions(b).map((q) => q.id)).toEqual(["c", "budget"]);
   });
 });
 

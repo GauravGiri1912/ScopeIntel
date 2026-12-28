@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
+import { getProviders } from "@/lib/ai";
 import { findBlindSpots } from "@/lib/ai/pipeline";
 import { readerPrompt } from "@/lib/ai/prompts";
-import { AIError, generateValid, type AIProvider } from "@/lib/ai/provider";
+import { AIError, generateFirst, generateValid, type AIProvider } from "@/lib/ai/provider";
 import { AnalyzeRequestSchema, ReadingSchema } from "@/lib/schema";
 import { allow, handle } from "@/lib/api";
 
@@ -27,14 +28,43 @@ describe("malformed AI answers", () => {
   });
 });
 
+describe("backup provider", () => {
+  const down = (code: ConstructorParameters<typeof AIError>[0]) => vi.fn(async () => { throw new AIError(code); });
+  const named = (name: string, generate: AIProvider["generate"]): AIProvider => ({ name, model: () => name, generate });
+  it("uses the second provider when the first is busy or answers badly, and names the one that answered", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    for (const first of [down("rate_limited"), vi.fn(async () => "not json")])
+      await expect(generateFirst([named("a", first), named("b", async () => good)], input)).resolves.toEqual({ data: good, model: "b" });
+  });
+  it("does not send refused text to another provider", async () => {
+    const second = vi.fn(async () => good);
+    await expect(generateFirst([named("a", down("refused")), named("b", second)], input)).rejects.toMatchObject({ code: "refused" });
+    expect(second).not.toHaveBeenCalled();
+  });
+});
+
+describe("choosing providers", () => {
+  const names = (env: Record<string, string>) => {
+    for (const k of ["AI_PROVIDER", "ANTHROPIC_API_KEY", "GEMINI_API_KEY", "GROQ_API_KEY", "VERCEL"]) vi.stubEnv(k, env[k] ?? "");
+    try { return getProviders().map((p) => p.name); } finally { vi.unstubAllEnvs(); }
+  };
+  it("puts Gemini or Claude first and Groq behind it", () => {
+    expect(names({ GEMINI_API_KEY: "x", GROQ_API_KEY: "y" })).toEqual(["gemini", "gemini-backup", "groq"]);
+    expect(names({ GEMINI_API_KEY: "x", GROQ_API_KEY: "y", AI_PROVIDER: "groq" })).toEqual(["groq"]);
+    expect(names({ ANTHROPIC_API_KEY: "z", GEMINI_API_KEY: "x" })).toEqual(["anthropic"]);
+    expect(names({ GROQ_API_KEY: "y" })).toEqual(["groq"]);
+  });
+  it("says so when no key is set", () => expect(() => names({})).toThrow("not set up"));
+});
+
 describe("five builders", () => {
   it("works when one fails and refuses when two fail", async () => {
     let n = 0;
     const flaky = (fails: number) => fake(async () => { if (n++ < fails) throw new AIError("unavailable"); return { revisions: "2" }; });
     n = 0;
-    expect((await findBlindSpots(flaky(1), "x", ["revisions"], input.signal))[0]).toMatchObject({ kind: "shared" });
+    expect((await findBlindSpots([flaky(1)], "x", ["revisions"], input.signal))[0]).toMatchObject({ kind: "shared" });
     n = 0;
-    await expect(findBlindSpots(flaky(2), "x", ["revisions"], input.signal)).rejects.toMatchObject({ code: "unavailable" });
+    await expect(findBlindSpots([flaky(2)], "x", ["revisions"], input.signal)).rejects.toMatchObject({ code: "unavailable" });
   });
 });
 

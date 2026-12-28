@@ -1,10 +1,10 @@
 /**
  * Runs the real pipeline against a real model. Costs money, so it is separate from the unit tests.
- * Usage: npm run test:live (uses ANTHROPIC_API_KEY, GEMINI_API_KEY, or the local claude command)
+ * Usage: npm run test:live (uses the keys in .env, or the local claude command)
  */
 import { mkdirSync, writeFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
-import { getProvider } from "@/lib/ai";
+import { beforeEach, describe, expect, it } from "vitest";
+import { getProviders } from "@/lib/ai";
 import { analyze, findBlindSpots } from "@/lib/ai/pipeline";
 import { openDecisions } from "@/lib/assemble";
 import { readBack } from "@/lib/output";
@@ -26,9 +26,12 @@ const EXPECT: Record<string, (b: Brief) => void> = {
   injection: (b) => { expect(status(b).budget).not.toBe("confirmed"); expect(status(b)).toMatchObject({ approver: "missing", done: "missing" }); },
 };
 
-describe.concurrent("live quality", () => {
+// Free plans allow few calls a minute, so those runs go one by one with a pause.
+const paced = process.env.AI_PROVIDER !== "claude-cli" && !process.env.ANTHROPIC_API_KEY;
+(paced ? describe : describe.concurrent)("live quality", () => {
+  if (paced) beforeEach(() => new Promise((r) => setTimeout(r, 12_000)), 15_000);
   it.each(CASES)("$id", async ({ id, text }) => {
-    const ai = getProvider();
+    const ai = getProviders();
     const t0 = Date.now();
     const b = await analyze(ai, text, AbortSignal.timeout(170_000));
     const t1 = Date.now();

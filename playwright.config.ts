@@ -5,6 +5,7 @@ export default defineConfig({
   testDir: "tests/e2e",
   timeout: 30_000,
   fullyParallel: true,
+  workers: 3,
   reporter: "list",
   use: { baseURL: external ?? "http://localhost:3100", permissions: ["clipboard-read", "clipboard-write"], trace: "retain-on-failure" },
   projects: [
@@ -12,5 +13,5 @@ export default defineConfig({
     { name: "phone", use: { ...devices["Pixel 7"] } },
   ],
   // No API key here on purpose, so the "AI is not available" path is tested for real.
-  webServer: external ? undefined : { command: "npm start -- -p 3100", url: "http://localhost:3100", reuseExistingServer: false, env: { ANTHROPIC_API_KEY: "", GEMINI_API_KEY: "", AI_PROVIDER: "" } },
+  webServer: external ? undefined : { command: "npm start -- -p 3100", url: "http://localhost:3100", reuseExistingServer: false, env: { ANTHROPIC_API_KEY: "", GEMINI_API_KEY: "", GROQ_API_KEY: "", AI_PROVIDER: "" } },
 });

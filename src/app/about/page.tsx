@@ -39,7 +39,7 @@ export default function About() {
       <p className="mt-3 text-muted">These are AI builders, not real freelancers. Treat a blind spot as something to check, never as a fact.</p>
 
       <H>Your data</H>
-      <p>There are no accounts and no database. Drafts stay in your browser until you delete them. The request is sent to our AI provider for analysis, and the provider may keep it for a limited time under its own terms. Remove names and private details first. BriefReady never contacts your client.</p>
+      <p>There are no accounts and no database. Drafts stay in your browser until you delete them. The request is sent to Google Gemini for analysis, or to Groq if Gemini is busy. We use Gemini’s free plan, so Google may use the text to improve its products, and people may review it. Remove names and private details first. BriefReady never contacts your client.</p>
 
       <H>Known limits</H>
       <ul className="list-disc space-y-1 pl-5"><li>It works best with requests in English about websites and software.</li><li>The checks are strict, so a clear point is sometimes marked Unclear.</li><li>It can miss a contradiction that depends on meaning and not on words.</li></ul>

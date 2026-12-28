@@ -41,7 +41,7 @@ Needs Node.js 20 or newer.
 
 ```bash
 npm install
-cp .env.example .env.local   # then add one API key
+cp .env.example .env.local   # then add GEMINI_API_KEY
 npm run dev                  # http://localhost:3000
 ```
 
@@ -49,11 +49,12 @@ Without a key the app still opens, explains the problem and offers Basic mode.
 
 | Variable | Needed | Purpose |
 |---|---|---|
-| `ANTHROPIC_API_KEY` | One of these two | Claude, the default |
-| `GEMINI_API_KEY` | One of these two | Gemini. Written but not yet tested with a real key |
-| `AI_PROVIDER` | No | `anthropic`, `gemini`, or `claude-cli` for local development |
-| `AI_READER_MODEL` | No | Model that reads the message. Default for Claude: `claude-opus-5-6` |
-| `AI_BUILDER_MODEL` | No | Model for the five builders. Default for Claude: `claude-sonnet-5-6` |
+| `GEMINI_API_KEY` | Yes, or one of the next two | Main provider. Works on the free plan |
+| `GROQ_API_KEY` | Recommended | Backup when Gemini is busy. Not yet tested with a real key |
+| `ANTHROPIC_API_KEY` | No | Claude, used instead of Gemini when set. Not yet tested with a real key |
+| `AI_PROVIDER` | No | `gemini`, `groq`, `anthropic`, or `claude-cli` for local development |
+| `AI_READER_MODEL`, `AI_BUILDER_MODEL` | No | Change the Gemini or Claude models. Gemini defaults: `gemini-3.5-flash-lite` and `gemini-3.1-flash-lite` |
+| `GROQ_READER_MODEL`, `GROQ_BUILDER_MODEL` | No | Change the Groq models. Defaults: `openai/gpt-oss-120b` and `openai/gpt-oss-20b` |
 
 Keys are read only on the server.
 
@@ -75,7 +76,7 @@ The first browser run needs `npx playwright install chromium`. Results and gaps 
 | App and API | Next.js 16, React 19, TypeScript | One project for the interface and the server that holds the key |
 | Styling | Tailwind CSS 4 and a few components of our own | Small, and matches our Round 1 design. We did not need a component library |
 | Validation | Zod | The same schema shapes the AI's answer and checks it |
-| AI | Claude or Gemini behind one interface | The provider can change without touching the checks |
+| AI | Gemini, with a second Gemini model and Groq as backups. Claude is optional | One interface, so a busy provider can be replaced without touching the checks |
 | Storage | Browser local storage | Client messages are private, and no login is needed |
 | Tests | Vitest, Playwright, axe | Logic, whole workflow and accessibility |
 
@@ -89,7 +90,8 @@ More: [architecture](docs/ARCHITECTURE.md) · [API](docs/API.md) · [deployment]
 - "Confirmed" means the client wrote it. It is not a contract.
 - The builders are AI, not real freelancers. A blind spot is something to check, not a fact.
 - Drafts exist only in the browser where they were made.
-- The use limit is held in memory per server, so the provider's spend limit is the real protection.
+- Free AI plans allow few requests a minute, so many users at once will see "busy". Basic mode still works.
+- Google allows the free Gemini plan only for apps whose users are outside the EEA, Switzerland and the UK.
 
 ## Planned for Round 3, not built yet
 
@@ -99,12 +101,12 @@ More: [architecture](docs/ARCHITECTURE.md) · [API](docs/API.md) · [deployment]
 
 ## Privacy
 
-The message goes to our server and then to the AI provider, which may keep it for a limited time under its own terms. We do not store it or write it to logs. Remove names and private details first. BriefReady never contacts a client.
+The message goes to our server and then to Google Gemini, or to Groq if Gemini is busy. On Gemini's free plan, Google may use the text to improve its products, and people may review it. We do not store it or write it to logs. Remove names and private details first. BriefReady never contacts a client.
 
 ## Team and disclosure
 
 Team **hg6962250**: Gaurav Giri and Hemant Gupta.
 
-- **AI tools:** Claude Code (Anthropic) was used for research, design, programming, tests and documentation. The team is responsible for the result. The app itself calls Claude or Gemini.
+- **AI tools:** Claude Code (Anthropic) was used for research, design, programming, tests and documentation. The team is responsible for the result. The app itself calls Google Gemini, or Groq as a backup.
 - **Made before Round 2:** the idea, research, visual style and builder characters come from our Round 1 plan. The application code was written in Round 2.
 - **Fonts:** Shrikhand and Hind, SIL Open Font License.

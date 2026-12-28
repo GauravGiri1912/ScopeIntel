@@ -2,8 +2,8 @@
 
 1. Push this folder to a GitHub repository. `.env.local` is ignored by git, so keys are not uploaded.
 2. In Vercel, choose **Add New > Project** and import the repository. If the repository holds a parent folder, set **Root Directory** to `briefready`.
-3. Under **Environment Variables**, add `ANTHROPIC_API_KEY` or `GEMINI_API_KEY` for Production. Mark it as sensitive.
-4. Set a monthly spend limit in the AI provider's console first. The link is public, and anyone can run an analysis.
+3. Under **Environment Variables**, add `GEMINI_API_KEY` and `GROQ_API_KEY` for Production. Mark them as sensitive.
+4. Keep billing off for the Gemini project to stay on the free plan. If you use a paid key, set a spend limit first, because anyone with the link can run an analysis.
 5. Deploy. After changing a variable, deploy again.
 6. In the project settings, check that **Deployment Protection** does not ask visitors to log in.
 
@@ -25,7 +25,7 @@ BASE_URL=https://your-link npx playwright test
 | Message | Likely cause |
 |---|---|
 | "AI analysis is not set up on this server yet" | The key is missing or rejected, or the app was not redeployed |
-| "The AI service is busy" | The provider's rate or spend limit was reached |
+| "The AI service is busy" | The free limit of every provider was reached. See your limits at https://aistudio.google.com/rate-limit |
 | "The AI took too long to answer" | The Vercel plan stops the function early, or the provider is slow |
 
 Basic mode keeps working in all three cases.
