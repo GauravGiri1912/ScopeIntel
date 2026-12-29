@@ -45,13 +45,12 @@ describe("backup provider", () => {
 
 describe("choosing providers", () => {
   const names = (env: Record<string, string>) => {
-    for (const k of ["AI_PROVIDER", "ANTHROPIC_API_KEY", "GEMINI_API_KEY", "GROQ_API_KEY", "VERCEL"]) vi.stubEnv(k, env[k] ?? "");
+    for (const k of ["AI_PROVIDER", "GEMINI_API_KEY", "GROQ_API_KEY", "VERCEL"]) vi.stubEnv(k, env[k] ?? "");
     try { return getProviders().map((p) => p.name); } finally { vi.unstubAllEnvs(); }
   };
-  it("puts Gemini or Claude first and Groq behind it", () => {
+  it("puts Gemini first and Groq behind it", () => {
     expect(names({ GEMINI_API_KEY: "x", GROQ_API_KEY: "y" })).toEqual(["gemini", "gemini-backup", "groq"]);
     expect(names({ GEMINI_API_KEY: "x", GROQ_API_KEY: "y", AI_PROVIDER: "groq" })).toEqual(["groq"]);
-    expect(names({ ANTHROPIC_API_KEY: "z", GEMINI_API_KEY: "x" })).toEqual(["anthropic"]);
     expect(names({ GROQ_API_KEY: "y" })).toEqual(["groq"]);
   });
   it("says so when no key is set", () => expect(() => names({})).toThrow("not set up"));

@@ -59,7 +59,7 @@ The first browser run needs `npx playwright install chromium`. Results, the smal
 | Database | Postgres (PGlite on your computer) | Projects, client links and limits survive a restart |
 | Styling | Tailwind CSS 4, own components | Yellow always means the client's exact words |
 | Validation | Zod | The same schema shapes the AI's answer and checks it |
-| AI | Gemini, a second Gemini model, then Groq. Claude is optional | A busy provider is replaced without touching the checks |
+| AI | Gemini, a second Gemini model, then Groq | A busy provider is replaced without touching the checks |
 | Tests | Vitest, Playwright, axe | Logic, workflow and accessibility |
 
 More: [architecture](docs/ARCHITECTURE.md) · [API](docs/API.md) · [deployment](docs/DEPLOYMENT.md) · [testing](docs/TESTING.md)
@@ -99,6 +99,6 @@ Messages go to our server and then to Google Gemini, or to Groq if Gemini is bus
 
 Team **hg6962250**: Gaurav Giri and Hemant Gupta.
 
-- **AI tools:** Claude Code (Anthropic) was used for research, design, programming, tests and documentation. The team is responsible for the result. The app itself calls Google Gemini, or Groq as a backup.
+- **AI tools:** AI coding tools were used for research, design, programming, tests and documentation. They are named in the submission document. The team is responsible for the result. The app itself calls Google Gemini, or Groq as a backup.
 - **Made before Round 2:** the idea, research and plan come from Round 1. The application code was written in Round 2.
 - **Fonts:** Bricolage Grotesque, Instrument Sans and Hind, SIL Open Font License.

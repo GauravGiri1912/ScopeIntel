@@ -66,6 +66,6 @@ The first complete live run passed every step, but the brief was wrong in five p
 
 - Real freelancers and clients
 - The public deployment and a hosted Postgres
-- The Claude API with a real key, and Groq as the only provider
+- Groq as the only provider
 - Real phones, Safari and Firefox
 - Screen readers, beyond the automatic checks

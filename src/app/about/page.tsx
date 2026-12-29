@@ -60,7 +60,7 @@ export default function About() {
         <ul className="list-disc space-y-2 pl-5"><li><b>Documents:</b> read PDF and Word files, with the page behind every point.</li><li><b>Agreed version:</b> the client signs off one version, and later wishes are compared with it as change requests.</li><li><b>Your usual terms:</b> remember how you normally handle refunds, updates and changes, and propose that first.</li></ul>
 
         <H>Who made this</H>
-        <p>Team hg6962250, Gaurav Giri and Hemant Gupta, for the HackTheFuture hackathon. In Round 1 it was planned under the name BriefReady. Claude Code (Anthropic) was used for research, design, writing and programming. Fonts: Bricolage Grotesque, Instrument Sans and Hind, under the SIL Open Font License.</p>
+        <p>Team hg6962250, Gaurav Giri and Hemant Gupta, for the HackTheFuture hackathon. In Round 1 it was planned under the name BriefReady. AI coding tools were used for research, design, writing and programming. They are named in our submission document. Fonts: Bricolage Grotesque, Instrument Sans and Hind, under the SIL Open Font License.</p>
         <Link href="/" className="btn-main mt-10">Test a client message</Link>
       </main></>
   );

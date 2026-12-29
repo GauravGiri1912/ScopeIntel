@@ -13,7 +13,6 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.25.0",
     "@electric-sql/pglite": "^0.6.4",
     "lucide-react": "^1.96.0",
     "next": "16.5.3",
@@ -39,5 +38,10 @@
   },
   "engines": {
     "node": ">=20"
+  },
+  "optionalDependencies": {
+    "@rolldown/binding-darwin-arm64": "1.6.0",
+    "@rolldown/binding-linux-x64-gnu": "1.6.0",
+    "@rolldown/binding-win32-x64-msvc": "1.6.0"
   }
 }
