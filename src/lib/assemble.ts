@@ -1,19 +1,22 @@
 /** Turns an untrusted reading into a checked brief. The same path is used for AI and Basic mode. */
 import { findConflicts } from "./conflicts";
-import { CLIENT_ONLY, DECISION, DECISIONS, VAGUE_MATTERS, type DecisionId } from "./decisions";
+import { usualAssumptions } from "./assumptions";
+import { DECISIONS, TECHNICAL, VAGUE_MATTERS, type DecisionId } from "./decisions";
 import { evidenceAt, runGate } from "./gate";
 import { findVague, questionFor, INSTRUCTION_LIKE } from "./lexicon";
 import { rankQuestions } from "./questions";
-import type { Ambiguity, Brief, Caught, Contradiction, DecisionState, Deliverable, Evidence, Reading, Requirement } from "./schema";
+import { plainChecks } from "./situations";
+import type { Ambiguity, Brief, Caught, Check, Contradiction, DecisionState, Deliverable, Evidence, Reading, Requirement } from "./schema";
 import { locate, overlaps, sentenceAt, sentences, slice, type Span } from "./text";
 
 let counter = 0;
+/** Unique inside one project. */
 export const newId = (prefix: string) => `${prefix}-${Date.now().toString(36)}-${(counter++).toString(36)}`;
 const clean = (s: string) => s.replace(/\s+/g, " ").trim();
 const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 const touches = (e: Evidence | null, spans: Span[]) => !!e && spans.some((s) => overlaps(e, s));
 
-export function assembleBrief(source: string, reading: Reading, meta: { engine: Brief["engine"]; model: string }): Brief {
+export function assembleBrief(source: string, reading: Reading, meta: { engine: Brief["engine"]; model: string }, situations?: Omit<Check, "id">[]): Brief {
   const caught: Caught[] = [];
 
   /* Contradictions first, because they lower everything they touch. */
@@ -94,6 +97,8 @@ export function assembleBrief(source: string, reading: Reading, meta: { engine: 
       caught.push({ check: "found", claim: `${d.label}: “${clean(r.quote)}”`, result: "Set to Missing. The quote is not in the message." });
       return base;
     }
+    // An AI often says a technical point is "mentioned" when the words are about something else.
+    if (TECHNICAL.has(d.id) && r.state === "unclear" && !d.keywords.test(slice(source, sentenceAt(source, g.evidence)))) return base;
     if (touches(g.evidence, conflictSpans)) return { ...base, status: "unclear", evidence: g.evidence, note: "Two parts of the message disagree." };
     const lowered = g.status === "unclear" && (g.check !== "vague" || VAGUE_MATTERS.has(d.id));
     if (lowered || r.state === "unclear") {
@@ -102,6 +107,11 @@ export function assembleBrief(source: string, reading: Reading, meta: { engine: 
     }
     return { ...base, status: "confirmed", answer: clean(g.evidence.quote), evidence: g.evidence };
   });
+
+  // "ASAP" needs no question of its own when the client also gave a firm date.
+  if (decisions.some((d) => d.id === "deadline" && d.status === "confirmed" && /\d/.test(d.answer))) {
+    for (let i = ambiguities.length - 1; i >= 0; i--) if (/^(?:asap|as soon as possible|soon|quickly|urgent(?:ly)?|fast)$/i.test(ambiguities[i].phrase.trim())) ambiguities.splice(i, 1);
+  }
 
   /* Deliverables */
   const deliverables: Deliverable[] = [];
@@ -127,20 +137,15 @@ export function assembleBrief(source: string, reading: Reading, meta: { engine: 
     .filter((s) => slice(source, s).split(/\s+/).length > 2)
     .map((s) => evidenceAt(source, s));
 
+  const checks: Check[] = (situations ?? plainChecks(source)).map((c, i) => ({ ...c, id: `s${i + 1}` }));
   const now = new Date().toISOString();
   const strip = <T extends { question: string }>(x: T) => { const { question: _q, ...rest } = x; void _q; return rest as Omit<T, "question">; };
   return {
-    version: 1, id: newId("brief"), title: clean(reading.title).slice(0, 80) || "Untitled brief", createdAt: now, updatedAt: now,
+    version: 2, id: crypto.randomUUID(), title: clean(reading.title).slice(0, 80) || "Untitled brief", createdAt: now, updatedAt: now,
     engine: meta.engine, model: meta.model, source,
     requirements, ambiguities: ambiguities.map(strip), decisions, contradictions: contradictions.map(strip), deliverables,
-    questions: rankQuestions({ contradictions, ambiguities, decisions, custom }),
-    suggestions, caught, unused, blindSpots: [], blindSpotSource: "pending", message: null, sent: "", replies: [], history: [],
+    questions: rankQuestions({ contradictions, ambiguities, decisions, custom, checks }),
+    suggestions, caught, unused, assumptions: usualAssumptions(decisions), checks, checkSource: situations ? "ai" : "plain", runs: [],
+    from: "", share: null, message: null, sent: "", replies: [], history: [],
   };
 }
-
-/** Decisions the five builders can usefully be asked about. */
-export const openDecisions = (b: Pick<Brief, "decisions">): DecisionId[] =>
-  b.decisions
-    // If the client mentioned it, ask them. Content is the exception, because people settle photos and forget the text.
-    .filter((d) => (d.status === "missing" || (d.status === "unclear" && d.id === "content")) && !CLIENT_ONLY.has(d.id) && DECISION[d.id].options.length > 0)
-    .map((d) => d.id);

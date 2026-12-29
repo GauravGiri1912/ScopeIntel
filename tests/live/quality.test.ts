@@ -5,8 +5,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { beforeEach, describe, expect, it } from "vitest";
 import { getProviders } from "@/lib/ai";
-import { analyze, findBlindSpots } from "@/lib/ai/pipeline";
-import { openDecisions } from "@/lib/assemble";
+import { analyze } from "@/lib/ai/pipeline";
 import { readBack } from "@/lib/output";
 import { SAMPLES } from "@/lib/samples";
 import type { Brief } from "@/lib/schema";
@@ -34,11 +33,13 @@ const paced = process.env.AI_PROVIDER !== "claude-cli" && !process.env.ANTHROPIC
     const ai = getProviders();
     const t0 = Date.now();
     const b = await analyze(ai, text, AbortSignal.timeout(170_000));
-    const t1 = Date.now();
-    b.blindSpots = await findBlindSpots(ai, text, openDecisions(b), AbortSignal.timeout(110_000));
-    mkdirSync("test-results/live", { recursive: true });
-    writeFileSync(`test-results/live/${id}.json`, JSON.stringify({ seconds: [(t1 - t0) / 1000, (Date.now() - t1) / 1000], brief: b, message: readBack(b) }, null, 1));
+    mkdirSync(".data/live", { recursive: true });
+    writeFileSync(`.data/live/${id}.json`, JSON.stringify({ seconds: [(Date.now() - t0) / 1000], brief: b, message: readBack(b) }, null, 1));
     for (const r of b.requirements) expect(text.slice(r.evidence!.start, r.evidence!.end)).toBe(r.evidence!.quote);
+    expect(b.checkSource).toBe("ai");
+    expect(b.checks.filter((c) => c.status === "open").length).toBeGreaterThanOrEqual(2);
+    // A pass always rests on the client's own words.
+    for (const c of b.checks) if (c.status === "settled") expect(text.slice(c.evidence!.start, c.evidence!.end)).toBe(c.evidence!.quote);
     EXPECT[id](b);
   }, 300_000);
 });

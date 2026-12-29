@@ -9,7 +9,7 @@ export class AnthropicProvider implements AIProvider {
     this.client = new Anthropic({ apiKey, maxRetries: 1 });
   }
   model(tier: Tier) {
-    return tier === "reader" ? process.env.AI_READER_MODEL || "claude-opus-5-6" : process.env.AI_BUILDER_MODEL || "claude-sonnet-5-6";
+    return tier === "reader" ? process.env.AI_READER_MODEL || "claude-opus-5-6" : process.env.AI_JUDGE_MODEL || "claude-sonnet-5-6";
   }
   async generate<T>({ tier, system, prompt, schema, signal }: GenerateInput<T>) {
     try {

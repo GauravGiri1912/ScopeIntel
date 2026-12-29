@@ -1,13 +1,16 @@
 import "server-only";
+import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import type { z } from "zod";
 import { AIError, type AIErrorCode } from "./ai/provider";
 import { MAX_REQUEST_CHARS } from "./schema";
+import { getDb, type Db } from "./server/db";
+import { hash, secret, underLimit } from "./server/projects";
 
 const STATUS: Record<AIErrorCode, number> = { not_configured: 503, rate_limited: 429, timeout: 504, unavailable: 503, invalid_output: 502, refused: 422 };
 export const fail = (code: string, message: string, status: number) => NextResponse.json({ error: { code, message } }, { status });
 
-/** A simple per-address limit held in memory. It protects the AI budget on a small deployment, not against a real attack. */
+/** Used when there is no database. It protects the AI budget on a small deployment, not against a real attack. */
 const WINDOW_MS = 10 * 60_000;
 const hits = new Map<string, number[]>();
 export function allow(key: string, limit: number, now = Date.now()): boolean {
@@ -18,30 +21,89 @@ export function allow(key: string, limit: number, now = Date.now()): boolean {
   hits.set(key, recent);
   return true;
 }
+async function limited(req: Request, name: string, limit: number) {
+  const ip = req.headers.get("x-forwarded-for")?.split(",")[0].trim() || "local";
+  // The address is hashed, so no visitor address is stored.
+  const key = `${name}:${hash(ip).slice(0, 24)}`;
+  const db = await getDb().catch(() => null);
+  const ok = db ? await underLimit(db, key, limit).catch(() => allow(key, limit)) : allow(key, limit);
+  return ok ? null : fail("too_many", "That is a lot of requests in a short time. Please wait a few minutes.", 429);
+}
 
-/** Shared shell for both routes: limits, validation and safe error messages. The client's text is never logged. */
-export async function handle<S extends z.ZodType>(req: Request, name: string, limit: number, schema: S, run: (input: z.infer<S>) => Promise<unknown>) {
+const sameSite = (req: Request) => {
   const origin = req.headers.get("origin");
-  if (origin && new URL(origin).host !== req.headers.get("host")) return fail("forbidden", "Requests are only accepted from this website.", 403);
-  if (Number(req.headers.get("content-length") ?? 0) > MAX_REQUEST_CHARS * 12) return fail("too_long", "That request is too long.", 413);
-
+  try { return !origin || new URL(origin).host === req.headers.get("host"); } catch { return false; }
+};
+type Parsed<T> = { data: T; error?: undefined } | { data?: undefined; error: NextResponse };
+/** The checks every route shares: same website, size, shape and how often. */
+export async function receive<S extends z.ZodType>(req: Request, name: string, limit: number, schema: S, maxBytes = MAX_REQUEST_CHARS * 12): Promise<Parsed<z.infer<S>>> {
+  if (!sameSite(req)) return { error: fail("forbidden", "Requests are only accepted from this website.", 403) };
+  if (Number(req.headers.get("content-length") ?? 0) > maxBytes) return { error: fail("too_long", "That is too long.", 413) };
   let body: unknown;
   try {
-    body = await req.json();
+    const raw = await req.text();
+    if (raw.length > maxBytes) return { error: fail("too_long", "That is too long.", 413) };
+    body = JSON.parse(raw);
   } catch {
-    return fail("bad_request", "The request could not be read.", 400);
+    return { error: fail("bad_request", "The request could not be read.", 400) };
   }
   const parsed = schema.safeParse(body);
-  if (!parsed.success) return fail("bad_request", parsed.error.issues[0]?.message ?? "Check the request and try again.", 400);
+  if (!parsed.success) return { error: fail("bad_request", parsed.error.issues[0]?.message ?? "Check the request and try again.", 400) };
+  const over = await limited(req, name, limit);
+  return over ? { error: over } : { data: parsed.data };
+}
 
-  const ip = req.headers.get("x-forwarded-for")?.split(",")[0].trim() || "local";
-  if (!allow(`${name}:${ip}`, limit)) return fail("too_many", "You have run several analyses in a short time. Please wait a few minutes.", 429);
-
+const asAIError = (name: string, e: unknown) => {
+  const err = e instanceof AIError ? e : new AIError("unavailable", String(e));
+  // The client's text is never logged.
+  console.error(`[${name}] ${err.code} ${err.detail}`);
+  return err;
+};
+/** For AI routes that answer once. */
+export async function handle<S extends z.ZodType>(req: Request, name: string, limit: number, schema: S, run: (input: z.infer<S>) => Promise<unknown>) {
+  const { data, error } = await receive(req, name, limit, schema);
+  if (error) return error;
   try {
-    return NextResponse.json(await run(parsed.data));
+    return NextResponse.json(await run(data as z.infer<S>));
   } catch (e) {
-    const err = e instanceof AIError ? e : new AIError("unavailable", String(e));
-    console.error(`[${name}] ${err.code} ${err.detail}`);
+    const err = asAIError(name, e);
     return fail(err.code, err.message, STATUS[err.code]);
+  }
+}
+/** For the long analysis: one JSON object on each line, sent as soon as a step has finished. */
+export function streamLines(name: string, run: (send: (line: object) => void) => Promise<void>) {
+  const encoder = new TextEncoder();
+  const body = new ReadableStream<Uint8Array>({
+    async start(c) {
+      const send = (line: object) => { try { c.enqueue(encoder.encode(`${JSON.stringify(line)}\n`)); } catch { /* the visitor left */ } };
+      try { await run(send); } catch (e) { const err = asAIError(name, e); send({ type: "error", code: err.code, message: err.message }); }
+      try { c.close(); } catch { /* already closed */ }
+    },
+  });
+  return new Response(body, { headers: { "content-type": "application/x-ndjson; charset=utf-8", "cache-control": "no-store", "x-accel-buffering": "no" } });
+}
+
+/* ---------- Who owns a project: a random secret in a cookie that scripts cannot read. No sign-up. ---------- */
+
+const COOKIE = "scopeintel_owner";
+export async function ownerOf(create: boolean): Promise<string | null> {
+  const jar = await cookies();
+  let value = jar.get(COOKIE)?.value;
+  if (!value || !/^[\w-]{20,64}$/.test(value)) {
+    if (!create) return null;
+    value = secret();
+    jar.set(COOKIE, value, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production" && !!process.env.VERCEL, path: "/", maxAge: 60 * 60 * 24 * 365 });
+  }
+  return hash(value);
+}
+/** Runs a database step, and answers calmly when there is no database. */
+export async function withDb(run: (db: Db) => Promise<NextResponse>): Promise<NextResponse> {
+  try {
+    const db = await getDb();
+    if (!db) return fail("no_database", "This copy of ScopeIntel has no database, so projects stay in your browser.", 501);
+    return await run(db);
+  } catch (e) {
+    console.error("[db]", e instanceof Error ? e.message : e);
+    return fail("database", "Saving is not available right now. Your work is still in this browser.", 503);
   }
 }

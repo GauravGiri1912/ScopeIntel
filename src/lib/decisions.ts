@@ -26,6 +26,8 @@ export interface Decision {
   /** Every project needs an answer, whatever the client is building. */
   always: boolean;
   options: DecisionOption[];
+  /** Short answers the client can tap, in their own voice. */
+  choices?: string[];
   /** Used by Basic mode, and as a safety net for the AI reader. */
   keywords: RegExp;
 }
@@ -82,6 +84,7 @@ export const DECISIONS: Decision[] = [
     hint: "who supplies the text, photos and other content",
     why: "Waiting for content is a common cause of delay.",
     question: "Who will write the text and supply the photos?",
+    choices: ["We will send both", "You write the text, we approve it", "We send rough notes, you finish them"],
     options: [
       { id: "client", label: "Client supplies it", assume: "You supply all the text and photos." },
       { id: "builder", label: "Builder writes it", assume: "We write the text, and you approve it." },
@@ -95,6 +98,7 @@ export const DECISIONS: Decision[] = [
     hint: "brand, colours, examples the client likes",
     why: "Taste is the hardest thing to agree on late.",
     question: "Do you have a logo, brand colours or example sites we should follow?",
+    choices: ["Yes, follow our logo and colours", "No, please suggest a new look"],
     options: [
       { id: "brand", label: "Follow existing brand", assume: "We follow your existing logo and colours." },
       { id: "new", label: "Propose a new look", assume: "We propose a new look for you to approve." },
@@ -107,6 +111,7 @@ export const DECISIONS: Decision[] = [
     hint: "whether and how the client's customers pay through the product",
     why: "Online payment adds setup, fees and testing.",
     question: "Should customers pay online, or in person when they receive the order?",
+    choices: ["Online, when they order", "In person", "Both, the customer picks"],
     options: [
       { id: "online", label: "Pay online", assume: "Customers pay online when they order." },
       { id: "offline", label: "Pay in person", assume: "Customers pay in person, not online." },
@@ -120,6 +125,7 @@ export const DECISIONS: Decision[] = [
     hint: "who owns and pays for the web address and hosting",
     why: "Someone must own and renew these accounts.",
     question: "Do you already have a web address and hosting, or should we set them up?",
+    choices: ["We already have both", "Please set them up for us"],
     options: [
       { id: "client-has", label: "Client already has it", assume: "You already have a web address and hosting." },
       { id: "client-pays", label: "Builder sets up, client pays", assume: "We set up the hosting, and you own and pay for the account." },
@@ -132,6 +138,7 @@ export const DECISIONS: Decision[] = [
     hint: "the person who gives the final yes",
     why: "Work can be redone when a new decision-maker appears late.",
     question: "Who will give the final approval?",
+    choices: ["I will", "Someone above me", "Several of us together"],
     options: [
       { id: "writer", label: "The person who wrote", assume: "You personally give the final approval." },
       { id: "owner", label: "A more senior person", assume: "The business owner or a manager gives the final approval." },
@@ -144,6 +151,7 @@ export const DECISIONS: Decision[] = [
     hint: "how many rounds of changes are included",
     why: "Unlimited changes make any fixed price unsafe.",
     question: "How many rounds of changes do you expect to be included?",
+    choices: ["One round", "Two rounds", "Three rounds"],
     options: [
       { id: "1", label: "1 round", assume: "One round of changes is included." },
       { id: "2", label: "2 rounds", assume: "Two rounds of changes are included." },
@@ -157,6 +165,7 @@ export const DECISIONS: Decision[] = [
     hint: "how both sides will agree the work is complete",
     why: "Without this, a project has no clear end.",
     question: "What needs to be working for you to call this finished?",
+    choices: ["Every item on our agreed list", "It is live and working", "I approve it in writing"],
     options: [
       { id: "live", label: "It is live", assume: "The work is finished when it is live and working." },
       { id: "signed", label: "Written approval", assume: "The work is finished when you approve it in writing." },
@@ -183,6 +192,7 @@ export const DECISIONS: Decision[] = [
     hint: "website, phone app or both, when the client has not made it clear",
     why: "A phone app is a separate piece of work from a website.",
     question: "Do you need a website that works on phones, or an app from the app stores?",
+    choices: ["A website that works on phones", "An app from the app stores", "Both of them"],
     options: [
       { id: "web", label: "Website that works on phones", assume: "It is a website that also works well on phones." },
       { id: "both", label: "Website and phone app", assume: "It includes both a website and a phone app." },
@@ -207,6 +217,7 @@ export const DECISIONS: Decision[] = [
     hint: "expected traffic, data size or speed, when size clearly matters",
     why: "Large numbers of users need a different setup.",
     question: "Roughly how many people do you expect to use this each day?",
+    choices: ["Under 100", "100 to 1,000", "More than 1,000"],
     options: [
       { id: "small", label: "Normal small-business traffic", assume: "We plan for normal small-business traffic." },
       { id: "medium", label: "Thousands a day", assume: "We plan for a few thousand visitors a day." },
@@ -231,6 +242,7 @@ export const DECISIONS: Decision[] = [
     hint: "who updates and looks after the product after launch",
     why: "Editing tools for the client are extra work.",
     question: "After launch, would you like to update it yourself?",
+    choices: ["Yes, we will update it", "No, you do it for us"],
     options: [
       { id: "client", label: "Client can edit it", assume: "You can edit the content yourself after launch." },
       { id: "builder", label: "Builder makes changes", assume: "We make any changes for you after launch." },
@@ -244,7 +256,9 @@ export const DECISION: Record<DecisionId, Decision> = Object.fromEntries(
   DECISIONS.map((d) => [d.id, d]),
 ) as Record<DecisionId, Decision>;
 
-export const isBlocking = (id: DecisionId) => DECISION[id].weight >= 70;
+/** Points a client rarely thinks about. They are listed when missing, but never hold up a price or push out plain questions. */
+export const TECHNICAL = new Set<DecisionId>(["integrations", "performance", "security"]);
+export const isBlocking = (id: DecisionId) => DECISION[id].weight >= 70 && !TECHNICAL.has(id);
 
 /** Nobody else can sensibly guess these, so they are always asked and never assumed. */
 export const CLIENT_ONLY = new Set<DecisionId>(["features", "deadline", "budget"]);

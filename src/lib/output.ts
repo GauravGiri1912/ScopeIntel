@@ -1,5 +1,7 @@
 /** Everything the user can copy. Filled from checked data by fixed templates. No AI writes here. */
-import { settledCount } from "./blindspots";
+import { openAssumptions } from "./assumptions";
+import { readiness, settledCount } from "./readiness";
+import { kindLabel } from "./situations";
 import { DECISION } from "./decisions";
 import { firstQuestions, isAnswered, openQuestions } from "./questions";
 import type { Brief, Evidence, Origin, Requirement } from "./schema";
@@ -18,7 +20,7 @@ const forClient = (r: Requirement) => (/\b(?:clients?|I|we|we’ll|our|us|my|me)
 /** The Read-Back: one message for the client, in three parts. */
 export function readBack(b: Brief): string {
   const told = b.requirements.filter((r) => r.status === "confirmed" && r.text.trim());
-  const assume = b.blindSpots.filter((s) => s.kind === "shared" && s.include && s.assumption.trim() && !b.decisions.some((d) => d.id === s.decision && d.status === "confirmed"));
+  const assume = openAssumptions(b);
   const ask = firstQuestions(b);
   const last = b.replies.at(-1);
   const noted = last ? b.history.filter((h) => h.reply === last.id) : [];
@@ -26,16 +28,16 @@ export function readBack(b: Brief): string {
   if (noted.length) {
     parts.push(["From your reply we noted:", ...noted.map((h) => h.kind === "answer" && h.after !== h.evidence.quote.replace(/\s+/g, " ").replace(/[.!]$/, "") ? `- Agreed: ${dot(h.after)}` : `- ${h.kind === "new" ? "New" : h.kind === "change" ? "Changed" : "Answered"}: “${h.evidence.quote.replace(/\s+/g, " ").replace(/[.!]$/, "")}”${h.kind === "change" && h.before ? `, instead of “${h.before.replace(/\s+/g, " ").replace(/[.!]$/, "")}”` : ""}`)].join("\n"));
   } else if (told.length) {
-    parts.push(["You told us:", ...told.slice(0, MAX_TOLD).map((r) => `- ${forClient(r)}`), ...(told.length > MAX_TOLD ? [`- And ${told.length - MAX_TOLD} more points, listed in the full brief.`] : [])].join("\n"));
+    parts.push(["You told us:", ...told.slice(0, MAX_TOLD).map((r) => `- ${forClient(r)}`), ...(told.length > MAX_TOLD ? [`- And ${told.length - MAX_TOLD} more ${told.length - MAX_TOLD === 1 ? "point" : "points"}, listed in the full brief.`] : [])].join("\n"));
   }
-  if (assume.length) parts.push(["We would normally assume the following, so please correct us:", ...assume.map((s) => `- ${dot(s.assumption)}`)].join("\n"));
-  if (ask.length) parts.push(["Only you can decide:", ...ask.map((q, i) => `${i + 1}. ${q.text.trim()}`)].join("\n"));
+  if (assume.length) parts.push(["We would normally assume the following, so please correct us:", ...assume.map((s) => `- ${dot(s.text)}`)].join("\n"));
+  if (ask.length) parts.push(["Only you can decide:", ...ask.map((q, i) => `${i + 1}. ${q.text.trim()}${q.options.length ? `\n   For example: ${q.options.join(" / ")}` : ""}`)].join("\n"));
   parts.push(assume.length || ask.length || !noted.length ? "Until you reply, we will treat the open points as “to be confirmed”. Thank you!" : "We have no more questions for now. Please tell us if anything above is wrong. Thank you!");
   return parts.join("\n\n");
 }
 export const messageOf = (b: Brief) => b.message ?? readBack(b);
 
-export const SECTION_IDS = ["requirements", "ambiguities", "decisions", "contradictions", "deliverables", "questions", "assumptions", "changes", "source"] as const;
+export const SECTION_IDS = ["requirements", "checks", "ambiguities", "decisions", "contradictions", "deliverables", "questions", "assumptions", "changes", "source"] as const;
 export type SectionId = (typeof SECTION_IDS)[number];
 
 /** "reply 1", "reply 2": how a quote from a reply is labelled. */
@@ -52,6 +54,15 @@ export function sectionText(b: Brief, id: SectionId): string {
       };
       group("confirmed", "Confirmed");
       group("unclear", "Unclear");
+      break;
+    }
+    case "checks": {
+      const group = (status: "settled" | "open", title: string) => {
+        const items = b.checks.filter((c) => c.status === status);
+        if (items.length) lines.push(`### ${title}`, ...items.map((c) => `- ${c.scene} ${c.question}${status === "settled" ? `\n  Answer: ${c.answer}${c.by === "user" ? " [answer added by you]" : quote(c.evidence)}` : `\n  To be confirmed. If nobody asks: ${c.risk || "both sides may expect something different."}`} (${kindLabel(c.kind)})`), "");
+      };
+      group("settled", "Settled");
+      group("open", "Still open");
       break;
     }
     case "ambiguities":
@@ -79,7 +90,7 @@ export function sectionText(b: Brief, id: SectionId): string {
       b.questions.filter((q) => isAnswered(b, q)).forEach((q) => lines.push(`- Answered: ${q.text}${q.answer.trim() ? ` ${q.answer}` : ""}`));
       break;
     case "assumptions":
-      for (const s of b.blindSpots.filter((x) => x.kind === "shared" && x.assumption.trim())) lines.push(`- ${DECISION[s.decision].label}: ${s.assumption} To be confirmed.`);
+      for (const s of openAssumptions(b)) lines.push(`- ${DECISION[s.decision].label}: ${s.text} To be confirmed.`);
       break;
     case "changes":
       for (const h of b.history) lines.push(`- ${replyName(b, h.reply)}, ${h.at.slice(0, 10)}. ${h.kind === "new" ? "New request" : `${h.kind === "change" ? "Changed" : "Answered"}: ${h.label}`}\n  ${h.before ? `Before: ${h.before}\n  Now: ` : ""}${h.after}${h.effects.map((e) => `\n  Also: ${e}`).join("")}`);
@@ -91,13 +102,18 @@ export function sectionText(b: Brief, id: SectionId): string {
 }
 
 const TITLES: Record<SectionId, string> = {
-  requirements: "Requirements", ambiguities: "Vague wording", decisions: "Key decisions", contradictions: "Contradictions",
+  requirements: "Requirements", checks: "Everyday situations", ambiguities: "Vague wording", decisions: "Key decisions", contradictions: "Contradictions",
   deliverables: "Deliverables", questions: "Questions for the client", assumptions: "Assumptions to check with the client", changes: "What changed after the client replied", source: "Original request",
 };
 
 export function briefText(b: Brief): string {
   const { settled, total } = settledCount(b);
-  const head = `# ${b.title}\n\n${settled} of ${total} key decisions settled. “Confirmed” means the client wrote it. This brief is not a contract.`;
+  const ready = readiness(b);
+  const head = `# ${b.title}\n\n**${ready.title}.** ${ready.detail}\n\n${settled} of ${total} key decisions settled. “Confirmed” means the client wrote it. This brief is not a contract.`;
   const body = SECTION_IDS.map((id) => [TITLES[id], sectionText(b, id)] as const).filter(([, t]) => t).map(([t, x]) => `## ${t}\n\n${x}`);
   return [head, ...body].join("\n\n") + "\n";
 }
+
+/** What the client's page asks, numbered. Saved with the reply, so every answer can be read next to its question. */
+export const linkText = (questions: { text: string; options: string[] }[], assumptions: string[]) =>
+  [...questions.map((q, i) => `${i + 1}. ${q.text}${q.options.length ? `\n   For example: ${q.options.join(" / ")}` : ""}`), ...assumptions.map((a, i) => `${questions.length + i + 1}. We would normally assume: ${a} Is that right?`)].join("\n");

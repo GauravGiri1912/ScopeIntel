@@ -1,31 +1,73 @@
 import { z } from "zod";
-import type { DecisionId } from "./decisions";
-import { BlindSpotSchema, BriefSchema, replyReadingSchema, type ReplyRequest } from "./schema";
+import { BriefSchema, replyReadingSchema, VerdictSchema, type Brief, type CheckRequest, type ReplyRequest } from "./schema";
+import type { Progress } from "./ai/pipeline";
 
 export class ApiError extends Error {
   constructor(readonly code: string, message: string) { super(message); }
 }
-async function post<T>(url: string, body: unknown, schema: z.ZodType<T>, signal?: AbortSignal): Promise<T> {
+const ErrorSchema = z.object({ error: z.object({ code: z.string(), message: z.string() }) });
+async function send(url: string, method: string, body?: unknown, signal?: AbortSignal, keepalive = false): Promise<Response> {
   let res: Response;
   try {
-    res = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal });
+    res = await fetch(url, { method, ...(body === undefined ? {} : { headers: { "content-type": "application/json" }, body: JSON.stringify(body) }), signal, keepalive });
   } catch (e) {
     if (signal?.aborted) throw e;
     throw new ApiError("offline", "We could not reach the server. Check your connection and try again.");
   }
-  const data: unknown = await res.json().catch(() => null);
-  if (!res.ok) {
-    const err = z.object({ error: z.object({ code: z.string(), message: z.string() }) }).safeParse(data);
-    throw err.success ? new ApiError(err.data.error.code, err.data.error.message) : new ApiError("server", "Something went wrong on our side. Please try again.");
-  }
+  if (res.ok) return res;
+  const err = ErrorSchema.safeParse(await res.json().catch(() => null));
+  throw err.success ? new ApiError(err.data.error.code, err.data.error.message) : new ApiError("server", "Something went wrong on our side. Please try again.");
+}
+export async function call<T>(url: string, method: string, body: unknown, schema: z.ZodType<T>, signal?: AbortSignal, keepalive?: boolean): Promise<T> {
+  const data: unknown = await (await send(url, method, body, signal, keepalive)).json().catch(() => null);
   const ok = schema.safeParse(data);
   if (!ok.success) throw new ApiError("server", "The server sent an answer we could not read. Please try again.");
   return ok.data;
 }
-export const requestBrief = (request: string, signal: AbortSignal) => post("/api/analyze", { request }, z.object({ brief: BriefSchema }), signal).then((r) => r.brief);
-export const requestBlindSpots = (request: string, open: DecisionId[]) => post("/api/blindspots", { request, open }, z.object({ blindSpots: z.array(BlindSpotSchema) })).then((r) => r.blindSpots);
-export const requestReply = (input: ReplyRequest, signal: AbortSignal) =>
-  post("/api/reply", input, z.object({ reading: replyReadingSchema(input.open.map((p) => p.ref), input.settled.map((p) => p.ref)) }), signal).then((r) => r.reading);
+
+/** Reads the analysis line by line, so each finished step can be shown while the next one runs. */
+export async function requestBrief(request: string, signal: AbortSignal, tell: (p: Progress) => void): Promise<Brief> {
+  const res = await send("/api/analyze", "POST", { request }, signal);
+  const reader = res.body!.pipeThrough(new TextDecoderStream()).getReader();
+  let rest = "";
+  const line = (raw: string): Brief | null => {
+    if (!raw.trim()) return null;
+    const x = JSON.parse(raw) as { type: string; brief?: unknown; code?: string; message?: string };
+    if (x.type === "error") throw new ApiError(x.code ?? "server", x.message ?? "Something went wrong. Please try again.");
+    if (x.type !== "done") { tell(x as Progress); return null; }
+    const b = BriefSchema.safeParse(x.brief);
+    if (!b.success) throw new ApiError("server", "The server sent an answer we could not read. Please try again.");
+    return b.data;
+  };
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      rest += value ?? "";
+      const lines = rest.split("\n");
+      rest = lines.pop()!;
+      for (const l of done ? [...lines, rest] : lines) { const b = line(l); if (b) return b; }
+      if (done) break;
+    }
+  } catch (e) {
+    if (e instanceof ApiError || signal.aborted) throw e;
+  }
+  throw new ApiError("server", "The connection ended before the analysis was finished. Please try again.");
+}
+
+export const requestReply = (input: ReplyRequest, signal?: AbortSignal) =>
+  call("/api/reply", "POST", input, z.object({ reading: replyReadingSchema(input.open.map((p) => p.ref), input.settled.map((p) => p.ref), input.work.map((p) => p.ref)) }), signal).then((r) => r.reading);
+export const requestVerdicts = (input: CheckRequest, signal?: AbortSignal) =>
+  call("/api/check", "POST", input, z.object({ verdicts: z.array(VerdictSchema) }), signal).then((r) => r.verdicts);
+
+/* ---------- The client's link ---------- */
+
+const AnswersSchema = z.object({ answers: z.array(z.object({ id: z.string(), text: z.string(), unsure: z.boolean() })), extra: z.string() });
+const StatusSchema = z.object({ id: z.string(), status: z.enum(["waiting", "answered", "closed"]), answers: AnswersSchema.nullable(), answeredAt: z.string().nullable(), expired: z.boolean() });
+export type LinkStatus = z.infer<typeof StatusSchema>;
+export const makeLink = (project: string, page: unknown) => call(`/api/projects/${project}/share`, "POST", page, z.object({ id: z.string(), token: z.string(), expires: z.string() }));
+export const linkStatus = (project: string, share: string) => call(`/api/projects/${project}/share?share=${encodeURIComponent(share)}`, "GET", undefined, StatusSchema);
+export const closeLink = (project: string, share: string) => call(`/api/projects/${project}/share`, "DELETE", { share }, z.object({ closed: z.boolean() }));
+export const sendAnswers = (token: string, answers: z.infer<typeof AnswersSchema>) => call(`/api/client/${token}`, "POST", answers, z.object({ received: z.boolean() }));
 
 export async function copyText(text: string): Promise<boolean> {
   try {

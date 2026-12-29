@@ -1,108 +1,117 @@
 # Architecture
 
-The rule behind the design: **AI suggests, code decides, the client confirms.**
+The rule behind the design: **AI suggests, code checks, the client decides.**
 
 ```mermaid
 flowchart LR
   M[Client message] --> R[AI reader]
-  R --> Z[Zod check]
-  Z --> G[Proof Gate]
-  G --> D[Fixed list of decisions]
-  D --> B[Editable brief]
-  D -- open decisions --> F[Five AI builders]
-  F --> C[Compare in code]
-  C -- all match --> A[Assumption to confirm]
-  C -- differ --> Q[Question to ask]
-  A --> B
-  Q --> B
-  B --> T[Client message from a template]
+  M --> S[AI fits 7 kinds of situations]
+  R --> G[Proof Gate in code]
+  G --> D[17 fixed decisions]
+  S --> J[AI judge finds a quote]
+  J --> V[Code checks the quote]
+  D --> P[Project]
+  V --> P
+  P --> Q[Questions chosen by the user]
+  Q --> L[Client link]
+  L --> A[Answers]
+  A --> J
+  A --> C[Cards: answer, change, new request]
+  C -- user accepts --> P
+  P --> B[Brief]
 ```
 
-## Steps
+## First message
 
-1. `POST /api/analyze` sends the message to the reader model, which must answer in a fixed JSON shape. A malformed answer is retried once with the reason. A second failure becomes an error, never a brief.
-2. The Proof Gate (`src/lib/gate.ts`) checks each claim. `src/lib/conflicts.ts` also looks for conflicting numbers, dates and payment rules without AI.
-3. `src/lib/assemble.ts` builds the brief and compares it with 17 decisions fixed in `src/lib/decisions.ts`. What counts as missing never depends on what a model thinks of.
-4. The brief is shown. The browser then calls `POST /api/blindspots` with the open decisions, so the user can read while the builders work.
-5. Five builders answer separately and in parallel. At least four must reply. `src/lib/blindspots.ts` compares the answers.
-6. `src/lib/output.ts` writes the client message and the copied text from templates. No new AI text enters after the checks.
+1. `POST /api/analyze` runs two AI calls side by side. The reader sorts what the message says. The other call writes situations. The screen shows each step when it has really finished.
+2. The Proof Gate (`src/lib/gate.ts`) checks each claim of the reader. `src/lib/conflicts.ts` finds clashing numbers, dates and payment rules without AI.
+3. `src/lib/assemble.ts` compares the result with 17 decisions fixed in `src/lib/decisions.ts`, so what counts as missing never depends on a model.
+4. The judge gets every situation and must return the client's words that settle it. `src/lib/situations.ts` looks for those words in the message. A missing quote, a maybe, a question or an instruction to the tool means it stays open.
+5. `src/lib/questions.ts` picks at most six questions. Three places are kept for situations.
 
-## When the client replies
+## Each reply
 
-```mermaid
-flowchart LR
-  P[Client reply] --> R[AI points: this quote, that question]
-  R --> K[Code checks each quote]
-  K --> C[Cards: answer, change, new request]
-  C --> E[Preview: what else this affects]
-  E -- user accepts --> B[Brief and history]
-  B --> N[Next message to the client]
-```
-
-`src/lib/reply.ts` holds all of it, as plain functions without AI:
+1. Tapped answers from the client's page are matched by code. AI reads only free text, and it returns references and quotes, never an answer text.
+2. `src/lib/reply.ts` checks every quote and builds cards. The user sees what each card changes before accepting it.
+3. The judge runs **the same situations** on everything the client has written. Each run is saved, so runs can be compared.
 
 | Rule | Reason |
 |---|---|
-| The AI returns references and quotes, never an answer text | A model cannot reword what the client decided |
-| Agreement counts only when the words do nothing but agree | In our first test, the model read "Priya approves the work" as agreement with "You personally give the final approval" |
-| For a contradiction, the words must not point to the other side | The wrong side would delete a real requirement |
-| A maybe puts a confirmed line in doubt and never replaces it | An uncertain change is not a change |
+| A settled situation opens again only when later words from the client put it in doubt, or change the words it rested on | A model that changes its mind is not a reason |
+| Newer proof is never replaced by older proof | The latest answer counts |
+| "We also want a page" adds a line and never replaces one | Our own live run showed that it wiped out the old list of pages |
+| "A firm limit" keeps the ₹60,000 it answers | The live run lost the figure |
+| Agreement counts only when the words do nothing but agree | A model read "Priya approves the work" as agreement with "You give the final approval" |
 | A sentence that gives the tool instructions never becomes a card | Nobody can accept it by habit |
-| Code also looks for clashes the AI missed: dates, budgets, yes against no | The same rules already find contradictions in the first message |
-
-Each requirement, decision and deliverable keeps the exact words it rests on. When those words change, code finds the other lines that rest on the same words, or repeat the same date or amount, and lowers them. It never rewrites them by guess. The preview shows this before the user accepts.
-
-## AI providers
-
-One analysis makes one reader call and five builder calls. Providers are tried in this order:
-
-| Order | Reader | Builders |
-|---|---|---|
-| 1. Gemini | `gemini-3.5-flash-lite` | `gemini-3.1-flash-lite` |
-| 2. Gemini backup | `gemini-3.1-flash-lite` | `gemini-3.5-flash-lite` |
-| 3. Groq | `openai/gpt-oss-120b` | `openai/gpt-oss-20b` |
-
-The next one is tried when a provider is busy, slow, or gives a malformed answer twice. A refusal is final. Gemini's free plan allowed 15 calls a minute for each model on 28 December 2026, so the work is spread over two models. Larger Flash models took 18 seconds or more for one word that day. If `ANTHROPIC_API_KEY` is set, Claude replaces both Gemini steps.
 
 ## Proof Gate
 
 | Check | Result when it fails |
 |---|---|
-| Found: the quote is in the message | The claim is dropped and listed as caught |
+| Found: the quote is in the message | The claim is dropped and listed |
 | Nothing added: no new number, date, name, tool or feature | The client's own words replace the claim |
 | Firm: not a maybe, a condition or a question | Unclear |
 | Not vague: words such as "modern" or "ASAP" | Unclear |
 | No conflict with another part | Both become Unclear |
 
-Text that tries to give the tool instructions is never confirmed.
+## Is it safe to price?
+
+`src/lib/readiness.ts`, without AI and without a score:
+
+- **Not safe to price yet:** a contradiction, or an open decision about price or date.
+- **You can price it, with conditions:** only smaller points or shared guesses are open.
+- **Ready to build:** nothing is open.
+
+## AI providers
+
+| Order | Reader | Situations and judge |
+|---|---|---|
+| 1. Gemini | `gemini-3.5-flash-lite` | `gemini-3.1-flash-lite` |
+| 2. Gemini backup | `gemini-3.1-flash-lite` | `gemini-3.5-flash-lite` |
+| 3. Groq | `openai/gpt-oss-120b` | `openai/gpt-oss-20b` |
+
+One analysis makes three calls and one reply makes one or two. The next provider is tried when one is busy, slow or gives a malformed answer twice. A refusal is final. Gemini's free plan allowed 15 calls a minute for each model on 28 December 2026, so the work is spread over two models. The Groq model writes weaker situations, so code drops technical questions and risks that are not a sentence.
+
+## Data
+
+| Table | Holds |
+|---|---|
+| `projects` | The project as one JSON document, its owner and the time of the last change |
+| `shares` | One row for each client link: a hash of the token, exactly what the page shows, the status and the answers |
+| `usage_limits` | Call counters that work across several servers |
+
+- **Ownership.** There are no accounts. The first save sets a random key in an `httpOnly` cookie. The database holds only its hash, and every query names the owner.
+- **Client link.** 192 random bits, 30 days, one answer, one open link for each project. The row holds a hash. The project document keeps the token, so that its owner can copy the link again.
+- **Two tabs.** An older copy never overwrites a newer one.
+- **History.** Replies, accepted changes with before and after, and every test run are part of the project document.
+- **Offline.** The browser keeps a copy and sends it later. Without a database the app still works, and links are switched off with an explanation.
+
+## Security
+
+- Keys and database access live in server-only modules.
+- Every route checks its input with Zod, limits its size, refuses requests from other websites and limits calls for each address.
+- The client's page gets a copy of the chosen questions, never the project. It is not indexed or cached, and sends no referrer.
+- A content security policy is set in `next.config.ts`.
+- Errors shown to users hold no provider detail. Client text is not logged.
+- The models have no tools, so a hidden instruction in a message has nothing to act with.
 
 ## Decisions and reasons
 
 | Choice | Reason |
 |---|---|
-| Checks in code, not a second AI | The same input gives the same result, and it can be unit tested |
-| Fixed decision list | Our Round 1 test showed that comparing AI plans alone missed half of the gaps |
-| Deadline, budget and features are always asked | Only the client can answer them, so matching guesses prove nothing |
-| At most five questions in the message | A busy client is more likely to answer a short message |
-| Browser storage | Client messages are private, and accounts would slow down first use |
-| Basic mode | The app stays useful during an AI failure, and says clearly that it is limited |
-| No shadcn/ui | It was not in our Round 1 stack, and the app needs only a few small components |
-
-## Security
-
-- Keys stay in server-only modules.
-- Input is limited to 20,000 characters and validated on the server.
-- Requests from other websites are refused. Use is limited per address.
-- Errors shown to users contain no provider detail. Client text is not logged.
-- The models have no tools, so a hidden instruction in a message has nothing to act with.
-- `claude-cli` is a development shortcut and is refused on Vercel.
+| Checks in code, not in a second AI | The same input gives the same result, and it can be unit tested |
+| Fixed kinds of situations | The AI cannot forget a kind of trouble, only fit it badly |
+| A judge that must quote, in place of five AI builders | It found far more of the open points in our own check. See TESTING.md |
+| One JSON document for each project | It is always read and saved as a whole. Links have their own table, because clients write to them |
+| No accounts | First use takes no sign-up. The price is that projects stay with one browser |
 
 ## Folders
 
 | Folder | Contents |
 |---|---|
-| `src/app` | Pages and the three API routes |
-| `src/components` | Request form, workspace, client reply, blind spots, source view |
-| `src/lib` | Checks, decisions, brief, replies, output, storage |
+| `src/app` | Pages and API routes |
+| `src/components` | Start page, client page, and the five project views in `views/` |
+| `src/lib` | Checks, situations, questions, replies, readiness, output, browser store |
 | `src/lib/ai` | Prompts, providers and the pipeline |
+| `src/lib/server` | Database, projects and links |
 | `tests` | `unit`, `e2e` and `live` |

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { assembleBrief } from "@/lib/assemble";
 import { briefText, readBack } from "@/lib/output";
 import { firstQuestions } from "@/lib/questions";
-import { applyProposal, basicReading, canSave, checkReply, replyPoints, sideInWords, textOf } from "@/lib/reply";
+import { AGREE, applyProposal, basicReading, canSave, checkReply, directVerdicts, linkReading, replyPoints, sideInWords, textOf } from "@/lib/reply";
 import { SAMPLES } from "@/lib/samples";
 import { BriefSchema, type Brief, type Reading, type ReplyReading } from "@/lib/schema";
 
@@ -30,14 +30,14 @@ const conflict = () => build(text("conflict"), {
   deliverables: [{ text: "Card payment page", quote: "pay by card", category: "build", priority: "high" }],
 });
 
-type Say = { answers?: [string, string, Partial<ReplyReading["answers"][number]>?][]; changes?: [string, string][]; additions?: ReplyReading["additions"] };
+type Say = { answers?: [string, string, Partial<ReplyReading["answers"][number]>?][]; changes?: [string, string][]; additions?: ReplyReading["additions"]; impacts?: [string, string, string][] };
 /** Points at an item by id or by part of its text, the way the AI would by reference. */
 function hear(b: Brief, reply: string, say: Say) {
   const points = replyPoints(b);
   const ref = (list: typeof points.open, key: string) => list.find((p) => p.target.id === key || p.text.includes(key))!.ref;
   const r = checkReply(b, reply, {
     answers: (say.answers ?? []).map(([k, quote, more]) => ({ ref: ref(points.open, k), quote, settles: true, agrees: false, side: "none", ...more })),
-    changes: (say.changes ?? []).map(([k, quote]) => ({ ref: ref(points.settled, k), quote })), additions: say.additions ?? [],
+    changes: (say.changes ?? []).map(([k, quote]) => ({ ref: ref(points.settled, k), quote })), additions: say.additions ?? [], impacts: say.impacts?.map(([quote, key, reason]) => ({ quote, ref: points.work.find((w) => w.text.includes(key))?.ref ?? ref(points.settled, key), reason })),
   }, points, "ai");
   return { b: { ...b, replies: [...b.replies, r] }, r };
 }
@@ -70,7 +70,7 @@ describe("checking a reply", () => {
   });
   it("accepts agreement with an assumption only when the words do not say no", () => {
     const b0 = bakery();
-    b0.blindSpots = [{ decision: "revisions", kind: "shared", votes: [], assumption: "Two rounds of changes are included.", include: true }];
+    b0.assumptions = [{ decision: "revisions", text: "Two rounds of changes are included.", include: true }];
     const yes = hear(b0, "Rest is fine.", { answers: [["revisions", "Rest is fine", { agrees: true }]] });
     expect(decision(applyProposal(yes.b, yes.r.proposals[0]).brief, "revisions")).toMatchObject({ status: "confirmed", answer: "Two rounds of changes are included." });
     const no = hear(b0, "That is not ok for us.", { answers: [["revisions", "That is not ok for us", { agrees: true }]] });
@@ -79,7 +79,7 @@ describe("checking a reply", () => {
   });
   it("never turns the client's own answer into agreement with our assumption", () => {
     const b0 = bakery();
-    b0.blindSpots = [{ decision: "approver", kind: "shared", votes: [], assumption: "You personally give the final approval.", include: true }];
+    b0.assumptions = [{ decision: "approver", text: "You personally give the final approval.", include: true }];
     const { b, r } = hear(b0, "Priya approves the work.", { answers: [["approver", "Priya approves the work", { agrees: true }]] });
     expect(decision(applyProposal(b, r.proposals[0]).brief, "approver").answer).toBe("Priya approves the work");
     const hindi = hear(b0, "Haan sab theek hai.", { answers: [["approver", "Haan sab theek hai", { agrees: true }]] });
@@ -194,6 +194,9 @@ describe("new requests and the next message", () => {
   });
   it("matches numbered answers without AI to the message that was sent", () => {
     const b0 = bakery();
+    // Asked, not assumed, in this project.
+    b0.assumptions = [];
+    b0.questions = b0.questions.map((q) => (q.related.id === "approver" ? { ...q, ask: "always" } : q));
     b0.sent = readBack(b0);
     const qs = firstQuestions(b0);
     const n = qs.findIndex((q) => q.related.id === "approver") + 1;
@@ -206,6 +209,82 @@ describe("new requests and the next message", () => {
     const { sent, replies, history, ...old } = JSON.parse(JSON.stringify(bakery()));
     void [sent, replies, history];
     for (const a of old.ambiguities) { delete a.answer; delete a.answeredBy; }
+    for (const q of old.questions) { delete q.options; delete q.ask; }
     expect(BriefSchema.parse(old)).toMatchObject({ sent: "", replies: [], history: [] });
+  });
+});
+
+describe("answers from the client's own page", () => {
+  const items = (b: Brief) => [...firstQuestions(b).map((q) => ({ id: q.id, kind: "question" as const })), { id: "revisions", kind: "assumption" as const }];
+  it("puts every tapped answer on its own question, without AI", () => {
+    const b = conflict();
+    const list = items(b);
+    const points = replyPoints(b);
+    const q = b.questions.filter((x) => x.related.kind === "contradiction");
+    const { text: said, reading } = linkReading(b, list, [
+      { id: q[0].id, text: q[0].options[1], unsure: false }, { id: q[1].id, text: "", unsure: true }, { id: "revisions", text: AGREE, unsure: false },
+    ], "", points);
+    const r = checkReply(b, said, reading, points, "basic", { sent: "x", share: "s" });
+    expect(r.share).toBe("s");
+    expect(r.proposals.filter((p) => p.firm)).toHaveLength(2);
+    const after = r.proposals.reduce((x, p) => applyProposal(x, p).brief, { ...b, replies: [r] });
+    expect(after.contradictions.filter((c) => c.resolution)).toHaveLength(1);
+    expect(decision(after, "revisions")).toMatchObject({ status: "confirmed", answer: "Two rounds of changes are included." });
+  });
+  it("keeps two equal short answers apart", () => {
+    const b = bakery();
+    const checks = b.checks.filter((c) => c.status === "open").slice(0, 2);
+    const list = checks.map((c) => ({ id: `q-check-${c.id}`, kind: "question" as const }));
+    const points = replyPoints(b);
+    const { text: said, reading } = linkReading(b, list, list.map((x) => ({ id: x.id, text: "We will", unsure: false })), "", points);
+    expect(said).toBe("1. We will\n2. We will");
+    expect(reading.answers.map((a) => a.at)).toEqual([3, 14]);
+    expect(directVerdicts(reading, points).map((v) => v.id)).toEqual(checks.map((c) => c.id));
+    // Situations are tested, not proposed, so they make no card.
+    expect(checkReply(b, said, reading, points, "basic").proposals).toEqual([]);
+  });
+});
+
+describe("what a change may also touch", () => {
+  it("adds the AI's hint to the right card as something to check, and flags the work", () => {
+    const { b, r } = hear(bakery(), "Also add a page for baking classes.", { additions: [{ text: "A page for baking classes", quote: "add a page for baking classes", category: "functional" }], impacts: [["add a page for baking classes", "Launch before 14 March", "A new page takes time before the launch"]] });
+    expect(r.proposals[0].impacts).toMatchObject([{ kind: "deliverable", reason: "A new page takes time before the launch" }]);
+    const { brief, effects } = applyProposal(b, r.proposals[0]);
+    expect(effects.join()).toContain("Check “Launch before 14 March”");
+    expect(brief.deliverables[0].flag).toContain("May be affected");
+  });
+  it("ignores a hint about words the client did not write", () => {
+    const { r } = hear(bakery(), "Also add a page for baking classes.", { additions: [{ text: "A page for baking classes", quote: "add a page for baking classes", category: "functional" }], impacts: [["loyalty points", "Launch before 14 March", "x"]] });
+    expect(r.proposals[0].impacts).toEqual([]);
+  });
+});
+
+describe("mistakes found by reading a real brief", () => {
+  it("adds a page the client also wants, and keeps the pages they already asked for", () => {
+    const { b, r } = hear(bakery(), "And we also want a page for our baking classes.", { changes: [["order cakes online", "we also want a page for our baking classes"]] });
+    expect(r.proposals.map((p) => p.kind)).toEqual(["new"]);
+    const out = applyProposal(b, r.proposals[0]).brief;
+    expect(line(out, "order cakes online")!.status).toBe("confirmed");
+    expect(line(out, "baking classes")).toBeTruthy();
+  });
+  it("still treats words that take something away as a change", () => {
+    const { r } = hear(bakery(), "We also don't need online orders.", { changes: [["order cakes online", "We also don't need online orders"]] });
+    expect(r.proposals.map((p) => p.kind)).toEqual(["change"]);
+  });
+  it("keeps the figure when the client only says how firm it is", () => {
+    const { b, r } = hear(bakery(), "A firm limit", { answers: [["budget", "A firm limit"]] });
+    const out = applyProposal(b, r.proposals[0]).brief;
+    expect(decision(out, "budget").answer).toBe("Budget is around ₹60,000: A firm limit");
+    expect(line(out, "60,000")).toMatchObject({ status: "confirmed" });
+  });
+  it("opens a settled situation again when the words it rested on are changed", () => {
+    const start = bakery();
+    const e = decision(start, "deadline").evidence!;
+    start.checks = [{ id: "s1", kind: "said", scene: "The opening day comes.", question: "Is the site live?", options: [], risk: "", status: "settled", answer: "Yes, before 14 March", evidence: e, note: "", by: "client" }];
+    const { b, r } = hear(start, "The opening moved to 20 March.", { changes: [["deadline", "The opening moved to 20 March"]] });
+    const { brief, effects } = applyProposal(b, r.proposals[0]);
+    expect(brief.checks[0]).toMatchObject({ status: "open", evidence: null });
+    expect(brief.questions.some((q) => q.related.id === "s1")).toBe(true);
+    expect(effects).toContain("Situation “The opening day comes” is open again.");
   });
 });

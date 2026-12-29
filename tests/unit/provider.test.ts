@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { getProviders } from "@/lib/ai";
-import { findBlindSpots } from "@/lib/ai/pipeline";
+import { analyze } from "@/lib/ai/pipeline";
 import { readerPrompt } from "@/lib/ai/prompts";
 import { AIError, generateFirst, generateValid, type AIProvider } from "@/lib/ai/provider";
 import { AnalyzeRequestSchema, ReadingSchema } from "@/lib/schema";
@@ -57,14 +57,34 @@ describe("choosing providers", () => {
   it("says so when no key is set", () => expect(() => names({})).toThrow("not set up"));
 });
 
-describe("five builders", () => {
-  it("works when one fails and refuses when two fail", async () => {
-    let n = 0;
-    const flaky = (fails: number) => fake(async () => { if (n++ < fails) throw new AIError("unavailable"); return { revisions: "2" }; });
-    n = 0;
-    expect((await findBlindSpots([flaky(1)], "x", ["revisions"], input.signal))[0]).toMatchObject({ kind: "shared" });
-    n = 0;
-    await expect(findBlindSpots([flaky(2)], "x", ["revisions"], input.signal)).rejects.toMatchObject({ code: "unavailable" });
+describe("reading and testing side by side", () => {
+  const source = "We need a website for our bakery. Orders close at 6 pm.";
+  const open = (["cancel", "runout", "work"] as const).map((kind) => ({ kind, scene: `Scene ${kind}.`, question: "What then?", options: ["a", "b"], risk: "r" }));
+  const situations = { clear: [{ words: "Orders close at 6 pm", scene: "Someone orders at 7 pm.", question: "Is it taken?", options: [], risk: "" }, { words: "for our bakery", scene: "Someone asks for a loan.", question: "Do they get it?", options: [], risk: "" }], open };
+  /** Tells the three jobs apart by the instructions they get. */
+  const ai = (over: { situations?: () => unknown; judge?: () => unknown } = {}) => fake(async ({ system, prompt }) => {
+    if (system.startsWith("You read one message")) return { ...good, title: "Bakery" };
+    if (system.startsWith("You help a freelancer")) return (over.situations ?? (() => situations))();
+    return (over.judge ?? (() => ({ verdicts: [...prompt.matchAll(/^(s\d+):/gm)].map(([, id]) => ({ id, settled: id === "s4", answer: id === "s4" ? "Not after 6 pm" : "", quote: id === "s4" ? "Orders close at 6 pm" : "", doubt: "" })) })))();
+  });
+  it("tests every situation, drops a false clear one, and reports only finished steps", async () => {
+    const steps: string[] = [];
+    const b = await analyze([ai()], source, input.signal, (p) => steps.push(p.type));
+    expect(b.checks.map((c) => [c.id, c.status])).toEqual([["s1", "open"], ["s2", "open"], ["s3", "open"], ["s4", "settled"]]);
+    expect(b.checks[3].evidence?.quote).toBe("Orders close at 6 pm");
+    expect(b).toMatchObject({ checkSource: "ai", runs: [{ trigger: "first" }] });
+    expect(steps.sort()).toEqual(["imagined", "read", "tested"]);
+  });
+  it("still gives a brief with our plain situations when that part fails, and says so", async () => {
+    const steps: string[] = [];
+    const b = await analyze([ai({ situations: () => { throw new AIError("unavailable"); } })], source, input.signal, (p) => steps.push(p.type));
+    expect(b.checkSource).toBe("plain");
+    expect(b.checks.length).toBeGreaterThan(0);
+    expect(steps).toContain("skipped");
+  });
+  it("passes nothing when the judge fails", async () => {
+    const b = await analyze([ai({ judge: () => { throw new AIError("unavailable"); } })], source, input.signal);
+    expect(b.checks.map((c) => c.status)).toEqual(["open", "open", "open"]);
   });
 });
 

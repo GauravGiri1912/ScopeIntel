@@ -35,11 +35,11 @@ function fold(input: string): { text: string; map: number[] } {
 const isWordChar = (ch: string | undefined) => !!ch && /[\p{L}\p{N}]/u.test(ch);
 
 /** Finds a quote in the source. Tolerates case, spacing and curly quotes, but no changed words. */
-export function locate(source: string, quote: string): Span | null {
+export function locate(source: string, quote: string, from = 0): Span | null {
   const needle = fold(quote.trim().replace(/^["'\u201c\u2018.\u2026\s]+|["'\u201d\u2019\u2026\s]+$/g, "")).text.trim();
   if (needle.length < 2) return null;
   const hay = fold(source);
-  let at = hay.text.indexOf(needle);
+  let at = hay.text.indexOf(needle, from ? Math.max(0, hay.map.findIndex((i) => i >= from)) : 0);
   while (at !== -1) {
     const last = at + needle.length - 1;
     const startsClean = !isWordChar(needle[0]) || !isWordChar(hay.text[at - 1]);

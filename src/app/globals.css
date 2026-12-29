@@ -1,59 +1,88 @@
 @import "tailwindcss";
 
+/*
+ * Direction: a highlighter on paper. The client's own words are always marked in yellow, and nothing else is.
+ * Green = settled. Periwinkle = still a question. Raspberry = a conflict or a blocker.
+ */
 @theme inline {
-  --font-sans: var(--font-hind), system-ui, sans-serif;
-  --font-display: var(--font-shrikhand), Georgia, serif;
+  --font-sans: var(--font-body), var(--font-hind), system-ui, sans-serif;
+  --font-display: var(--font-head), var(--font-hind), system-ui, sans-serif;
   --color-ink: #2b1436;
-  --color-ink-soft: #46304f;
-  --color-muted: #6a5a73;
-  --color-line: #e3dce7;
-  --color-paper: #f8f5f9;
-  --color-rasp: #c01b51;
-  --color-blush: #ffe6ea;
-  --color-mari: #ffb52e;
-  --color-mari-soft: #ffe7b8;
+  --color-ink-2: #3d2549;
+  --color-soft: #55425f;
+  --color-muted: #6a5a74;
+  --color-line: #e3dde8;
+  --color-line-2: #8d7c98;
+  --color-canvas: #f6f4f8;
+  --color-marker: #ffe04d;
+  --color-marker-soft: #fff4bd;
+  --color-good: #12694f;
+  --color-good-soft: #dcf3ea;
   --color-mint: #a5dcc6;
-  --color-mint-soft: #d8f1e7;
-  --color-leaf: #1c6b50;
+  --color-ask: #3d47ad;
+  --color-ask-soft: #e8ebff;
+  --color-peri: #c5cfff;
+  --color-stop: #b0154a;
+  --color-stop-soft: #fce6ed;
+  --radius-card: 16px;
+  --radius-ctl: 10px;
+  --shadow-lift: 0 1px 2px rgb(43 20 54 / .05), 0 10px 28px -14px rgb(43 20 54 / .22);
 }
 
-html { scroll-padding-top: 8.5rem; }
-body { background: var(--color-paper); color: var(--color-ink); font-family: var(--font-sans); font-size: 1.0625rem; line-height: 1.5; }
-#request:focus-visible { outline: none; } /* its frame shows the focus instead */
-:where(:focus-visible) { outline: 3px solid var(--color-rasp); outline-offset: 2px; border-radius: 4px; }
-button:not(:disabled), summary, label:has(input[type="checkbox"]) { cursor: pointer; }
-h1, h2, h3 { text-wrap: balance; }
+html { scroll-padding-top: 5rem; }
+body { background: var(--color-canvas); color: var(--color-ink); font-family: var(--font-sans); font-size: 1rem; line-height: 1.55; }
+h1, h2, h3 { font-family: var(--font-display); line-height: 1.15; letter-spacing: -0.012em; text-wrap: balance; }
+p { text-wrap: pretty; }
+:where(:focus-visible) { outline: 3px solid var(--color-stop); outline-offset: 2px; border-radius: 6px; }
+.on-dark :where(:focus-visible) { outline-color: var(--color-marker); }
+button:not(:disabled), summary, label:has(input) { cursor: pointer; }
 
-@utility btn { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 pt-0.5 font-semibold transition-colors disabled:opacity-50; }
-@utility btn-main { @apply btn bg-ink text-white hover:bg-ink-soft; }
-@utility btn-line { @apply btn border border-ink/25 bg-white hover:border-ink hover:bg-paper; }
-@utility btn-quiet { @apply inline-flex min-h-9 items-center gap-1.5 rounded-md px-2 pt-0.5 text-[0.9375rem] font-semibold text-muted transition-colors hover:bg-ink/5 hover:text-ink; }
+@utility btn { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-ctl px-4 font-semibold whitespace-nowrap transition-[background-color,border-color,transform] duration-150 active:translate-y-px disabled:pointer-events-none disabled:opacity-50; }
+@utility btn-main { @apply btn bg-ink text-white hover:bg-ink-2; }
+@utility btn-mark { @apply btn bg-marker text-ink hover:bg-[#ffd21f]; }
+@utility btn-line { @apply btn border border-line-2/60 bg-white hover:border-ink; }
+@utility btn-quiet { @apply inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 text-[0.9375rem] font-semibold text-soft transition-colors hover:bg-ink/6 hover:text-ink disabled:opacity-50; }
+@utility card { @apply rounded-card border border-line bg-white; }
+@utility field { @apply w-full rounded-ctl border border-line-2/70 bg-white px-3.5 py-2.5 placeholder:text-muted hover:border-ink focus:border-ink; }
+@utility tag { @apply inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-sm font-semibold; }
 
 /* A textarea that grows with its text. The wrapper holds a hidden copy that sets the height. */
 .grow-wrap { display: grid; }
 .grow-wrap::after { content: attr(data-value) " "; white-space: pre-wrap; visibility: hidden; }
-.grow-wrap > textarea { resize: none; overflow: hidden; }
-.grow-wrap > textarea, .grow-wrap::after { grid-area: 1 / 1; font: inherit; line-height: inherit; padding: 2px 6px; margin-inline: -7px; border: 1px solid transparent; border-radius: 6px; overflow-wrap: anywhere; min-width: 0; }
-.grow-wrap > textarea { background: transparent; color: inherit; }
+.grow-wrap > textarea { resize: none; overflow: hidden; background: transparent; color: inherit; transition: background-color .15s, border-color .15s; }
+.grow-wrap > textarea, .grow-wrap::after { grid-area: 1 / 1; font: inherit; letter-spacing: inherit; line-height: inherit; padding: 2px 7px; margin-inline: -8px; border: 1px solid transparent; border-radius: 7px; overflow-wrap: anywhere; min-width: 0; }
 .grow-wrap > textarea:hover { border-color: var(--color-line); background: #fff; }
-.grow-wrap > textarea:focus { border-color: var(--color-ink); background: #fff; outline: none; box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-ink) 18%, transparent); }
+.grow-wrap > textarea:focus { border-color: var(--color-ink); background: #fff; outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-ink) 14%, transparent); }
 
-mark { color: inherit; border-radius: 3px; padding-block: 1px; }
-mark[data-tone="confirmed"] { background: var(--color-mint); }
-mark[data-tone="unclear"] { background: var(--color-mari-soft); box-shadow: inset 0 -2px var(--color-mari); }
-mark[data-tone="conflict"] { background: var(--color-blush); box-shadow: inset 0 -2px var(--color-rasp); }
+/* The highlighter. */
+mark { color: inherit; background: var(--color-marker-soft); border-radius: 3px; padding-block: 1px; }
+mark[data-tone="confirmed"] { background: var(--color-marker); }
+mark[data-tone="unclear"] { background: var(--color-ask-soft); box-shadow: inset 0 -2px var(--color-ask); }
+mark[data-tone="conflict"] { background: var(--color-stop-soft); box-shadow: inset 0 -2px var(--color-stop); }
 mark[data-active="true"] { outline: 2px solid var(--color-ink); outline-offset: 1px; }
+.said { background: linear-gradient(var(--color-marker), var(--color-marker)) no-repeat 0 85% / 100% 88%; border-radius: 3px; padding: 0 .2em; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+
+.flash { animation: flash 1.8s ease-out; }
+@keyframes flash { 0%, 35% { background-color: var(--color-marker-soft); } }
 
 @media (prefers-reduced-motion: no-preference) {
   html { scroll-behavior: smooth; }
-  .thinking > * { animation: nod 1.6s ease-in-out infinite; }
-  .thinking > :nth-child(2) { animation-delay: .15s } .thinking > :nth-child(3) { animation-delay: .3s }
-  .thinking > :nth-child(4) { animation-delay: .45s } .thinking > :nth-child(5) { animation-delay: .6s }
-  @keyframes nod { 0%, 60%, 100% { transform: none } 30% { transform: translateY(-5px) } }
+  .rise { animation: rise .42s cubic-bezier(.2, .8, .2, 1) backwards; }
+  @keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+  .swipe { animation: swipe .7s .15s cubic-bezier(.3, .7, .2, 1) backwards; }
+  @keyframes swipe { from { background-size: 0 88%; } }
+  .pop { animation: pop .35s cubic-bezier(.2, 1.4, .4, 1) backwards; }
+  @keyframes pop { from { transform: scale(.4); opacity: 0; } }
+  .working { animation: working 1.1s ease-in-out infinite alternate; }
+  @keyframes working { from { opacity: .35; } }
 }
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
 
 @media print {
-  body { background: #fff; font-size: 11pt; }
+  @page { margin: 16mm; }
+  body { background: #fff; font-size: 10.5pt; }
   .no-print { display: none !important; }
-  .print-only { display: block !important; white-space: pre-wrap; }
+  .paper { border: 0 !important; box-shadow: none !important; padding: 0 !important; max-width: none !important; }
+  .paper section { break-inside: auto; } .paper li, .paper tr, .paper dl > div, .paper h2, .paper h3 { break-inside: avoid; } .paper h2, .paper h3, .paper h3 + p { break-after: avoid; }
+  .said, mark { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }

@@ -1,6 +1,6 @@
 import type { z } from "zod";
 
-export type Tier = "reader" | "builder";
+export type Tier = "reader" | "judge";
 export interface GenerateInput<T> {
   tier: Tier;
   system: string;
@@ -55,7 +55,7 @@ export async function generateValid<T>(ai: AIProvider, input: GenerateInput<T>):
   throw new AIError("invalid_output", detail);
 }
 
-const PATIENCE: Record<Tier, number> = { reader: 60_000, builder: 25_000 };
+const PATIENCE: Record<Tier, number> = { reader: 60_000, judge: 25_000 };
 
 /** Tries each provider in order and says which model answered. A refusal is final, so text is never shopped around. */
 export async function generateFirst<T>(list: AIProvider[], input: GenerateInput<T>): Promise<{ data: T; model: string }> {

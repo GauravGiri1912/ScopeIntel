@@ -51,11 +51,11 @@ export function findAddition(claim: string, context: string, source: string): st
   return null;
 }
 
-export function runGate(claim: { text: string; quote: string }, source: string): GateResult {
+export function runGate(claim: { text: string; quote: string }, source: string, from = 0): GateResult {
   const text = claim.text.trim();
 
   // 1. Found: the quote must be in the client's message.
-  const found = locate(source, claim.quote);
+  const found = locate(source, claim.quote, from);
   if (!found) {
     return { status: "rejected", text, evidence: null, check: "found", note: "The quoted words are not in the message.", reworded: false };
   }

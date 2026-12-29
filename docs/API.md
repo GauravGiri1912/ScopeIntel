@@ -1,71 +1,56 @@
 # API
 
-All three routes accept JSON by `POST`, only from the app's own website. There is no public API key.
+All routes work only from the app's own website. There is no public API key. Limits are for one address in 10 minutes.
+
+| Route | Purpose | Limit |
+|---|---|---|
+| `POST /api/analyze` | Reads and tests a first message | 15 |
+| `POST /api/check` | Runs the situations again on everything the client wrote | 40 |
+| `POST /api/reply` | Says which quote in a reply belongs to which point | 15 |
+| `GET /api/projects` | The projects of this browser | |
+| `PUT /api/projects/:id` | Saves a project | 600 |
+| `DELETE /api/projects/:id` | Deletes a project, its links and the client's answers | 100 |
+| `POST /api/projects/:id/share` | Makes a client link and closes the old one | 40 |
+| `GET /api/projects/:id/share?share=:id` | Status and answers of a link | |
+| `DELETE /api/projects/:id/share` | Closes a link | 40 |
+| `POST /api/client/:token` | Takes the client's answers, once | 30 |
 
 ## `POST /api/analyze`
 
-```json
-{ "request": "We need a modern website for our bakery..." }
+`{ "request": "We need a website..." }`, 12 to 20,000 characters. The answer is one JSON object on each line, sent when a step has finished:
+
+```
+{"type":"read","asked":7,"confirmed":4,"dropped":4,"conflicts":0}
+{"type":"imagined","scenes":["A specific cake is no longer available today."]}
+{"type":"tested","settled":1,"open":5}
+{"type":"done","brief":{ }}
 ```
 
-`request`: 12 to 20,000 characters. Returns `{ "brief": Brief }`. The full shape is `BriefSchema` in `src/lib/schema.ts`. Limit: 15 calls in 10 minutes per address.
+`{"type":"skipped","step":"tested"}` means that the AI could not finish this step. `{"type":"error"}` ends the stream. The shape of `brief` is `BriefSchema` in `src/lib/schema.ts`.
 
-## `POST /api/blindspots`
+## `POST /api/check` and `POST /api/reply`
 
-```json
-{ "request": "We need a modern website for our bakery...", "open": ["revisions", "hosting"] }
-```
+Both return an **unchecked** AI reading. `situations.ts` and `reply.ts` check every quote before anything is shown.
 
-`open`: decision ids from `src/lib/decisions.ts`. Limit: 20 calls in 10 minutes per address.
+## Ownership
 
-```json
-{ "blindSpots": [{
-  "decision": "revisions",
-  "kind": "shared",
-  "votes": [{ "builder": "...", "option": "2" }],
-  "assumption": "Two rounds of changes are included.",
-  "include": true
-}] }
-```
-
-`kind` is `shared` when all builders match and `split` when they differ.
-
-## `POST /api/reply`
-
-```json
-{
-  "reply": "Priya will approve everything. The opening has moved to 28 March.",
-  "message": "The message that was sent to the client",
-  "open": [{ "ref": "P1", "text": "Who approves the work. ...", "assumption": "" }],
-  "settled": [{ "ref": "K1", "text": "Deadline: before our opening on 14 March", "assumption": "" }]
-}
-```
-
-Limit: 15 calls in 10 minutes per address. Returns references and quotes only:
-
-```json
-{ "reading": {
-  "answers": [{ "ref": "P1", "quote": "Priya will approve everything.", "settles": true, "agrees": false, "side": "none" }],
-  "changes": [{ "ref": "K1", "quote": "The opening has moved to 28 March." }],
-  "additions": []
-} }
-```
-
-This is an **unchecked** reading. `checkReply` in `src/lib/reply.ts` runs in the browser against the current brief and decides what may be shown. The original request is not sent again.
+Project routes use the `httpOnly` cookie `scopeintel_owner`. A project of another browser looks the same as one that does not exist.
 
 ## Errors
 
-```json
-{ "error": { "code": "timeout", "message": "Text that is safe to show" } }
-```
+`{ "error": { "code": "timeout", "message": "Text that is safe to show" } }`
 
 | Status | Code | Meaning |
 |---|---|---|
 | 400 | `bad_request` | Empty, too long or unreadable request |
 | 403 | `forbidden` | Sent from another website |
+| 404 | `not_found` | No such project for this browser |
+| 409 | `stale`, `answered` | A newer copy is already saved, or the link was already answered |
+| 410 | `gone` | The client link is closed or has expired |
 | 413 | `too_long` | Body too large |
 | 422 | `refused` | The AI declined the text |
 | 429 | `too_many`, `rate_limited` | Our limit, or the provider's |
+| 501 | `no_database` | This copy of the app has no database |
 | 502 | `invalid_output` | The AI's answer failed validation twice |
-| 503 | `not_configured`, `unavailable` | No working key, or the provider is down |
+| 503 | `not_configured`, `unavailable`, `database` | No working key, provider or database |
 | 504 | `timeout` | The AI took too long |

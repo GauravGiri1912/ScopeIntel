@@ -1,30 +1,41 @@
 "use client";
+import { ArrowRight, Check, CircleDashed, Copy, HelpCircle, Plus, Trash2, TriangleAlert, type LucideIcon } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { copyText } from "@/lib/client-api";
+import type { Evidence } from "@/lib/schema";
 
-export type Mark = "confirmed" | "unclear" | "missing" | "conflict";
-export const MARK_LABEL: Record<Mark, string> = { confirmed: "Confirmed", unclear: "Unclear", missing: "Missing", conflict: "Contradiction" };
-
-/** The same three symbols as in our plan: a tick, a question diamond and an empty dashed ring. */
-export function StatusMark({ kind, size = 22, label }: { kind: Mark; size?: number; label?: string }) {
+export function Logo({ dark = false }: { dark?: boolean }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="#2b1436" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0" role="img" aria-label={label ?? MARK_LABEL[kind]}>
-      {kind === "confirmed" && <><circle cx="12" cy="12" r="10" fill="#a5dcc6" /><path d="m7.5 12.3 3 3 6-6.3" /></>}
-      {kind === "unclear" && <><path d="M12 1.6 22.4 12 12 22.4 1.6 12z" fill="#ffb52e" /><path d="M9.9 9.6a2.2 2.2 0 1 1 3 2c-.6.3-.9.7-.9 1.4M12 16v.1" /></>}
-      {kind === "missing" && <circle cx="12" cy="12" r="9.6" fill="#fff" stroke="#c01b51" strokeWidth="2.4" strokeDasharray="4 4.6" />}
-      {kind === "conflict" && <><path d="M12 2.4 22.6 21H1.4z" fill="#ffe6ea" stroke="#c01b51" /><path d="M12 9.5v5M12 17.6v.1" stroke="#c01b51" /></>}
-    </svg>
+    <Link href="/" className={`inline-flex items-center gap-2 rounded font-display text-[1.3rem] font-extrabold tracking-tight ${dark ? "text-white" : "text-ink"}`}>
+      <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect width="26" height="26" rx="7" fill="#ffe04d" /><path d="M6.5 9h13M6.5 13.5h8" stroke="#2b1436" strokeWidth="2.6" strokeLinecap="round" /><path d="m12.5 18.2 2.4 2.3 4.8-5" stroke="#2b1436" strokeWidth="2.6" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>
+      ScopeIntel
+    </Link>
   );
 }
 
-const PATHS = {
-  copy: "M9 9h11v11H9zM5 15H4V4h11v1", check: "m5 12.5 4.5 4.5L19 7.5", trash: "M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13", plus: "M12 5v14M5 12h14",
-  download: "M12 4v11m-4.5-4.5L12 15l4.5-4.5M5 20h14", print: "M7 9V4h10v5M7 17H4v-7h16v7h-3M7 14h10v6H7z", quote: "M4 17h5l1-5V7H4v6h3zM14 17h5l1-5V7h-6v6h3z",
-  undo: "M8 5 4 9l4 4M4 9h10a5.5 5.5 0 0 1 0 11h-3", arrow: "M5 12h14m-5.5-5.5L19 12l-5.5 5.5",
-} as const;
-export const Icon = ({ name, size = 18 }: { name: keyof typeof PATHS; size?: number }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="-mt-0.5 shrink-0"><path d={PATHS[name]} /></svg>
-);
+/* ---------- One set of status signs everywhere: shape and colour, never colour alone ---------- */
+
+export type Mark = "confirmed" | "unclear" | "missing" | "conflict" | "assumed";
+const MARKS: Record<Mark, { label: string; box: string; icon: LucideIcon }> = {
+  confirmed: { label: "Settled", box: "bg-mint text-ink", icon: Check },
+  unclear: { label: "Still a question", box: "bg-peri text-ink", icon: HelpCircle },
+  missing: { label: "Not mentioned", box: "bg-white text-ask ring-[1.5px] ring-ask ring-inset", icon: Plus },
+  conflict: { label: "Contradiction", box: "bg-stop text-white", icon: TriangleAlert },
+  assumed: { label: "Assumed, not confirmed", box: "bg-white text-soft ring-[1.5px] ring-line-2 ring-inset", icon: CircleDashed },
+};
+export function StatusMark({ kind, size = 24, label, pop }: { kind: Mark; size?: number; label?: string; pop?: boolean }) {
+  const m = MARKS[kind];
+  return <span role="img" aria-label={label ?? m.label} title={label ?? m.label} style={{ width: size, height: size }} className={`grid shrink-0 place-items-center rounded-full ${m.box} ${pop ? "pop" : ""}`}>{kind === "missing" ? <span className="size-1.5 rounded-full bg-ask" /> : <m.icon size={size * 0.62} strokeWidth={2.6} aria-hidden="true" />}</span>;
+}
+
+/** The client's exact words, in the highlighter. Leads to their place in the message. */
+export const Said = ({ e, onShow, from }: { e: Evidence; onShow?: (e: Evidence) => void; from?: string }) => {
+  const body = <span className="min-w-0 break-words"><span className="sr-only">Client’s words: </span><span className="said">{e.quote}</span>{from && <span className="ml-1.5 text-sm text-muted">{from}</span>}</span>;
+  return onShow
+    ? <button type="button" data-testid="quote" onClick={() => onShow(e)} title="Show in the client’s message" className="max-w-full text-left text-[0.9375rem] leading-relaxed hover:underline">{body}</button>
+    : <span className="text-[0.9375rem] leading-relaxed">{body}</span>;
+};
 
 export function CopyButton({ text, label = "Copy", what, className = "btn-quiet", onCopied }: { text: () => string; label?: string; what: string; className?: string; onCopied?: (text: string) => void }) {
   const [state, setState] = useState<"idle" | "done" | "failed">("idle");
@@ -39,7 +50,7 @@ export function CopyButton({ text, label = "Copy", what, className = "btn-quiet"
       clearTimeout(timer.current);
       timer.current = setTimeout(() => setState("idle"), 2200);
     }}>
-      <Icon name={state === "done" ? "check" : "copy"} />
+      {state === "done" ? <Check size={18} aria-hidden="true" /> : <Copy size={18} aria-hidden="true" />}
       <span aria-live="polite">{state === "done" ? "Copied" : state === "failed" ? "Copy failed" : label}</span>
     </button>
   );
@@ -55,15 +66,36 @@ export function Editable({ value, onChange, label, className = "", placeholder }
 
 export function Select<T extends string>({ value, options, onChange, label }: { value: T; options: Record<T, string>; onChange: (v: T) => void; label: string }) {
   return (
-    <select value={value} aria-label={label} onChange={(e) => onChange(e.target.value as T)} className="h-8 max-w-full cursor-pointer rounded-md border border-line bg-white px-1.5 pt-0.5 text-sm font-semibold text-muted hover:border-ink hover:text-ink">
+    <select value={value} aria-label={label} onChange={(e) => onChange(e.target.value as T)} className="h-9 max-w-full cursor-pointer rounded-lg border border-line bg-white px-2 text-sm font-semibold text-soft hover:border-ink hover:text-ink">
       {(Object.entries(options) as [T, string][]).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
     </select>
   );
 }
 
+export function Switch({ on, onChange, label, children }: { on: boolean; onChange: (on: boolean) => void; label: string; children?: React.ReactNode }) {
+  return (
+    <button type="button" role="switch" aria-checked={on} aria-label={label} onClick={() => onChange(!on)} className="inline-flex min-h-9 shrink-0 items-center gap-2 rounded-lg px-1 text-sm font-semibold text-soft hover:text-ink">
+      <span aria-hidden="true" className={`relative h-6 w-10 rounded-full transition-colors ${on ? "bg-good" : "bg-line-2"}`}><span className={`absolute top-1 left-1 size-4 rounded-full bg-white transition-transform ${on ? "translate-x-4" : ""}`} /></span>{children}
+    </button>
+  );
+}
+
 export const RemoveButton = ({ onClick, what }: { onClick: () => void; what: string }) => (
-  <button type="button" onClick={onClick} aria-label={`Remove ${what}`} title="Remove" className="grid size-9 shrink-0 place-items-center rounded-md text-muted hover:bg-blush hover:text-rasp"><Icon name="trash" /></button>
+  <button type="button" onClick={onClick} aria-label={`Remove ${what}`} title="Remove" className="grid size-9 shrink-0 place-items-center rounded-lg text-muted hover:bg-stop-soft hover:text-stop"><Trash2 size={17} aria-hidden="true" /></button>
 );
 export const AddButton = ({ onClick, children }: { onClick: () => void; children: React.ReactNode }) => (
-  <button type="button" onClick={onClick} className="btn-quiet -ml-2 mt-2"><Icon name="plus" />{children}</button>
+  <button type="button" onClick={onClick} className="btn-quiet -ml-2 mt-2"><Plus size={18} aria-hidden="true" />{children}</button>
+);
+export const Next = ({ href, children }: { href: string; children: React.ReactNode }) => <a href={href} className="inline-flex min-h-9 items-center gap-1.5 font-semibold underline decoration-line-2 underline-offset-4 hover:decoration-ink">{children}<ArrowRight size={16} aria-hidden="true" /></a>;
+
+export function Section({ id, title, intro, action, children }: { id: string; title: string; intro?: string; action?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <section id={id} aria-labelledby={`${id}-title`} className="card px-4 py-5 sm:px-6">
+      <div className="mb-3 flex items-start justify-between gap-3"><div className="max-w-2xl"><h2 id={`${id}-title`} className="text-xl font-bold">{title}</h2>{intro && <p className="mt-1 text-[0.9375rem] text-soft">{intro}</p>}</div>{action && <div className="shrink-0">{action}</div>}</div>
+      {children}
+    </section>
+  );
+}
+export const Notice = ({ tone = "stop", children, role }: { tone?: "stop" | "ask" | "good"; children: React.ReactNode; role?: "alert" | "status" }) => (
+  <div role={role} className={`rounded-xl px-4 py-3.5 ${{ stop: "bg-stop-soft", ask: "bg-ask-soft", good: "bg-good-soft" }[tone]}`}>{children}</div>
 );

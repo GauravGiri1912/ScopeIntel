@@ -1,0 +1,376 @@
+[
+ {
+  "id": "salon",
+  "message": "Hi, I run a hair salon in Pune. Need a website where customers can book appointments. Payment is at the salon only, nothing online. I already have the logo and photos from our last shoot. Hindi and English both please.",
+  "questions": [
+   {
+    "question": "How do customers pay?",
+    "options": [
+     "On the website",
+     "At the salon",
+     "Either way"
+    ],
+    "answer": "At the salon"
+   },
+   {
+    "question": "How is a booking confirmed?",
+    "options": [
+     "Instantly by the website",
+     "Staff approve each one"
+    ],
+    "answer": null
+   },
+   {
+    "question": "Can customers cancel or move a booking themselves?",
+    "options": [
+     "Yes, on the website",
+     "No, they call the salon"
+    ],
+    "answer": null
+   },
+   {
+    "question": "Which languages does the site use?",
+    "options": [
+     "English only",
+     "Hindi and English"
+    ],
+    "answer": "Hindi and English"
+   },
+   {
+    "question": "What happens after a booking is sent?",
+    "options": [
+     "A message on the page only",
+     "A message on the page and an email"
+    ],
+    "answer": null
+   }
+  ]
+ },
+ {
+  "id": "rental",
+  "message": "We rent party furniture. Want a site showing all items with prices, and people can send an enquiry for their date. Not taking bookings or money online, we call them back. Around 60 items, I have them in an Excel sheet. My nephew will add new items later.",
+  "questions": [
+   {
+    "question": "What can a visitor do with an item?",
+    "options": [
+     "Send an enquiry",
+     "Book and pay online"
+    ],
+    "answer": "Send an enquiry"
+   },
+   {
+    "question": "Does the site show whether an item is free on a date?",
+    "options": [
+     "Yes",
+     "No"
+    ],
+    "answer": null
+   },
+   {
+    "question": "Who adds new items after launch?",
+    "options": [
+     "The builder",
+     "The client's side"
+    ],
+    "answer": "The client's side"
+   },
+   {
+    "question": "Who provides photos of the 60 items?",
+    "options": [
+     "The client",
+     "The builder takes them"
+    ],
+    "answer": null
+   },
+   {
+    "question": "How can visitors sort the items?",
+    "options": [
+     "By price",
+     "By type",
+     "No sorting"
+    ],
+    "answer": null
+   }
+  ]
+ },
+ {
+  "id": "tutor",
+  "message": "Need an app for my maths classes. Students watch recorded videos and take a test after each chapter. About 150 students, mostly Android phones. Only students who paid should see videos, I will tell you who paid. Start before June session.",
+  "questions": [
+   {
+    "question": "Who marks a student as paid?",
+    "options": [
+     "The app, after online payment",
+     "The teacher"
+    ],
+    "answer": "The teacher"
+   },
+   {
+    "question": "How are the tests marked?",
+    "options": [
+     "Automatically, multiple choice",
+     "The teacher marks written answers"
+    ],
+    "answer": null
+   },
+   {
+    "question": "Does it need to work on iPhones too?",
+    "options": [
+     "Yes, from the start",
+     "No, Android only"
+    ],
+    "answer": null
+   },
+   {
+    "question": "What do students do after each chapter?",
+    "options": [
+     "Take a test",
+     "Submit homework photos"
+    ],
+    "answer": "Take a test"
+   },
+   {
+    "question": "Does the app show a leaderboard?",
+    "options": [
+     "Yes",
+     "No"
+    ],
+    "answer": null
+   }
+  ]
+ },
+ {
+  "id": "cafe",
+  "message": "Small cafe here. We want our menu online with a QR code on each table. Guests only look at the menu, waiter still takes the order. Prices change often so I must be able to change them from my phone. Budget 15k max.",
+  "questions": [
+   {
+    "question": "Can guests order from their phone?",
+    "options": [
+     "Yes",
+     "No, the waiter takes it"
+    ],
+    "answer": "No, the waiter takes it"
+   },
+   {
+    "question": "Who changes the prices?",
+    "options": [
+     "The owner, from a phone",
+     "The builder, on request"
+    ],
+    "answer": "The owner, from a phone"
+   },
+   {
+    "question": "Does each dish have a photo?",
+    "options": [
+     "Yes, every dish",
+     "No photos",
+     "Only a few"
+    ],
+    "answer": null
+   },
+   {
+    "question": "Who prints the QR codes for the tables?",
+    "options": [
+     "The builder",
+     "The cafe"
+    ],
+    "answer": null
+   },
+   {
+    "question": "Is the budget a fixed limit?",
+    "options": [
+     "Yes, 15,000 at most",
+     "No, it is a rough idea"
+    ],
+    "answer": "Yes, 15,000 at most"
+   }
+  ]
+ },
+ {
+  "id": "ngo",
+  "message": "Our NGO needs a new website. Old one is very bad. We want donations by card and UPI, stories of our work, and volunteers can sign up. Donors should get a receipt by email straight away. We will write the stories. Board has to approve the design before you build.",
+  "questions": [
+   {
+    "question": "How does a donor get a receipt?",
+    "options": [
+     "Automatic email",
+     "Staff send it later"
+    ],
+    "answer": "Automatic email"
+   },
+   {
+    "question": "Can donors give every month automatically?",
+    "options": [
+     "Yes",
+     "No, one time only"
+    ],
+    "answer": null
+   },
+   {
+    "question": "What happens to the pages on the old site?",
+    "options": [
+     "Move them to the new site",
+     "Start fresh"
+    ],
+    "answer": null
+   },
+   {
+    "question": "Who approves the design?",
+    "options": [
+     "The person writing",
+     "The board"
+    ],
+    "answer": "The board"
+   },
+   {
+    "question": "Do volunteers get their own login?",
+    "options": [
+     "Yes",
+     "No, only a sign-up form"
+    ],
+    "answer": null
+   }
+  ]
+ },
+ {
+  "id": "property",
+  "message": "I am a property broker, want website with my listings. Buyers search by area and budget. Each listing has photos, price, location on map. When they like one they WhatsApp me directly. I add listings myself, about 5 a week. No login for buyers.",
+  "questions": [
+   {
+    "question": "Do buyers create an account?",
+    "options": [
+     "Yes",
+     "No"
+    ],
+    "answer": "No"
+   },
+   {
+    "question": "How does a buyer contact the broker?",
+    "options": [
+     "A form on the site",
+     "WhatsApp",
+     "Phone call only"
+    ],
+    "answer": "WhatsApp"
+   },
+   {
+    "question": "What happens to a listing once it is sold?",
+    "options": [
+     "It disappears",
+     "It stays, marked as sold"
+    ],
+    "answer": null
+   },
+   {
+    "question": "How are listings translated?",
+    "options": [
+     "One language only",
+     "Two languages"
+    ],
+    "answer": null
+   },
+   {
+    "question": "Who adds listings?",
+    "options": [
+     "The broker",
+     "The builder"
+    ],
+    "answer": "The broker"
+   }
+  ]
+ },
+ {
+  "id": "factory",
+  "message": "Our factory needs a small system for leave requests. 80 workers, many do not use computers. Supervisor approves, HR sees everything. Right now it is all on paper. Must run inside our office network, no internet cloud. Need monthly report in Excel.",
+  "questions": [
+   {
+    "question": "Where does it run?",
+    "options": [
+     "On the internet",
+     "Inside the office network"
+    ],
+    "answer": "Inside the office network"
+   },
+   {
+    "question": "Who approves a request?",
+    "options": [
+     "HR",
+     "The supervisor"
+    ],
+    "answer": "The supervisor"
+   },
+   {
+    "question": "How do workers without computers ask for leave?",
+    "options": [
+     "On their own phone",
+     "On a shared screen",
+     "The supervisor enters it"
+    ],
+    "answer": null
+   },
+   {
+    "question": "Does the system track how many leave days are left?",
+    "options": [
+     "Yes",
+     "No"
+    ],
+    "answer": null
+   },
+   {
+    "question": "What format is the monthly report?",
+    "options": [
+     "Excel",
+     "PDF"
+    ],
+    "answer": "Excel"
+   }
+  ]
+ },
+ {
+  "id": "photog",
+  "message": "Wedding photographer. I want couples to see their photos in a private gallery and pick favourites for the album. Each couple gets own password. Galleries stay online for 3 months then removed. I shoot around 1500 photos per wedding.",
+  "questions": [
+   {
+    "question": "How long does a gallery stay online?",
+    "options": [
+     "For ever",
+     "3 months"
+    ],
+    "answer": "3 months"
+   },
+   {
+    "question": "Can couples download the full-size photos?",
+    "options": [
+     "Yes, all of them",
+     "Only favourites",
+     "No"
+    ],
+    "answer": null
+   },
+   {
+    "question": "How does a couple open their gallery?",
+    "options": [
+     "A password",
+     "A public link"
+    ],
+    "answer": "A password"
+   },
+   {
+    "question": "Is there a limit on favourites?",
+    "options": [
+     "Yes, set by the photographer",
+     "No limit"
+    ],
+    "answer": null
+   },
+   {
+    "question": "Do couples order prints on the site?",
+    "options": [
+     "Yes",
+     "No, only pick favourites"
+    ],
+    "answer": null
+   }
+  ]
+ }
+]

@@ -1,7 +1,5 @@
 /** Basic mode: a reading made by rules alone, so the tool stays useful when no AI is available. */
 import { assembleBrief } from "./assemble";
-import { commonAssumptions } from "./blindspots";
-import { openDecisions } from "./assemble";
 import { DECISIONS } from "./decisions";
 import { findHedge, findVague, INSTRUCTION_LIKE, isNegative } from "./lexicon";
 import type { Brief, Reading } from "./schema";
@@ -49,5 +47,5 @@ export function basicBrief(source: string): Brief {
 
   const brief = assembleBrief(source, reading, { engine: "basic", model: "" });
   // In Basic mode the "claims" are the client's own sentences, so a list of catches would mislead.
-  return { ...brief, caught: [], blindSpots: commonAssumptions(openDecisions(brief)), blindSpotSource: "fixed" };
+  return { ...brief, caught: [] };
 }

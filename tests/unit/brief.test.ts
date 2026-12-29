@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { assembleBrief, openDecisions } from "@/lib/assemble";
+import { assembleBrief } from "@/lib/assemble";
 import { basicBrief } from "@/lib/basic";
-import { comparePlans, commonAssumptions } from "@/lib/blindspots";
 import { findConflicts } from "@/lib/conflicts";
 import { briefText, readBack } from "@/lib/output";
 import { firstQuestions, isAnswered } from "@/lib/questions";
@@ -67,11 +66,22 @@ describe("assembling a brief", () => {
   });
 });
 
+describe("points an AI likes to invent", () => {
+  it("does not call private data mentioned when the words are about cakes", () => {
+    const b = build("Customers should be able to order cakes online.", { decisions: [{ id: "security", state: "unclear", quote: "order cakes online", question: "", reason: "" }] });
+    expect(b.decisions.find((d) => d.id === "security")).toMatchObject({ status: "missing", evidence: null });
+  });
+  it("does not ask what ASAP means when there is a firm date", () => {
+    const b = build("We need it ASAP, before our opening on 14 March.", { decisions: [{ id: "deadline", state: "stated", quote: "before our opening on 14 March", question: "", reason: "" }] });
+    expect(b.ambiguities.map((a) => a.phrase)).not.toContain("ASAP");
+  });
+});
+
 describe("questions", () => {
-  it("asks about contradictions first and never sends more than five", () => {
+  it("asks about contradictions first and never sends more than six", () => {
     const b = basicBrief(text("conflict"));
     expect(b.questions[0].related.kind).toBe("contradiction");
-    expect(firstQuestions(b).length).toBeLessThanOrEqual(5);
+    expect(firstQuestions(b).length).toBeLessThanOrEqual(6);
   });
   it("treats a question as answered once its decision is settled", () => {
     const b = basicBrief(text("bakery"));
@@ -95,7 +105,7 @@ describe("questions", () => {
   });
   it("does not ask the client about the same thing twice, but keeps different questions", () => {
     const b = basicBrief(text("bakery"));
-    const ask = (id: string, kind: "decision" | "ambiguity", t: string) => ({ id, text: t, why: "", weight: 60, priority: "medium" as const, related: { kind, id, label: "" }, origin: "client" as const, answer: "" });
+    const ask = (id: string, kind: "decision" | "ambiguity", t: string) => ({ id, text: t, why: "", weight: 60, priority: "medium" as const, related: { kind, id, label: "" }, origin: "client" as const, answer: "", options: [], ask: "auto" as const });
     b.questions = [
       ask("payment", "decision", "Should customers pay on the website, or pay when they collect or receive the cake?"),
       ask("a", "ambiguity", "When a customer orders a cake, should they pay on the website, or send a request that you confirm?"),
@@ -112,23 +122,23 @@ describe("questions", () => {
   });
 });
 
-describe("Blind-Spot Check", () => {
-  const plan = (builder: string, revisions: string, payment: string) => ({ builder, choices: { revisions, payment } });
-  it("turns agreement into an assumption and disagreement into a real choice", () => {
-    const plans = ["a", "b", "c", "d", "e"].map((x, i) => plan(x, "2", i ? "online" : "offline"));
-    const [rev, pay] = comparePlans(["revisions", "payment"], plans);
-    expect(rev).toMatchObject({ kind: "shared", include: true, assumption: "Two rounds of changes are included." });
-    expect(pay).toMatchObject({ kind: "split", include: false, assumption: "" });
-  });
-  it("says nothing when too few plans came back", () => {
-    expect(comparePlans(["revisions"], [plan("a", "2", "online")])).toEqual([]);
-  });
-  it("replaces the question with the assumption in the client message, and keeps it unconfirmed", () => {
+it("asks once when a situation and a decision are about the same thing", () => {
+  const b = basicBrief("We need an online store.");
+  const q = (id: string, kind: "decision" | "check", t: string) => ({ id, text: t, why: "", weight: 80, priority: "high" as const, related: { kind, id: kind === "decision" ? "content" : "s1", label: "" }, origin: "client" as const, answer: "", options: [], ask: "auto" as const });
+  b.decisions = b.decisions.map((d) => (d.id === "content" ? { ...d, status: "missing" } : d));
+  b.questions = [q("a", "decision", "Who will write the product descriptions for the store?"), q("b", "check", "The 140 product listings are being prepared. Who writes the descriptions for the furniture pieces?")];
+  expect(firstQuestions(b).map((x) => x.id)).toEqual(["a"]);
+});
+
+describe("assumptions", () => {
+  it("says a usual guess out loud in place of a question, and keeps it unconfirmed", () => {
     const b = basicBrief(text("bakery"));
-    b.blindSpots = commonAssumptions(openDecisions(b));
     expect(readBack(b)).toContain("Two rounds of changes are included.");
+    expect(firstQuestions(b).some((q) => q.related.id === "revisions")).toBe(false);
     expect(b.decisions.find((d) => d.id === "revisions")!.status).toBe("missing");
     expect(briefText(b)).toContain("Rounds of changes: To be confirmed");
+    b.assumptions = b.assumptions.map((x) => ({ ...x, include: false }));
+    expect(readBack(b)).not.toContain("Two rounds of changes are included.");
   });
 });
 

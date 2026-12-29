@@ -2,6 +2,8 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { getProviders } from "@/lib/ai";
+import { basicBrief } from "@/lib/basic";
+import { SAMPLES } from "@/lib/samples";
 import { readReply } from "@/lib/ai/pipeline";
 import { readBack } from "@/lib/output";
 import { firstQuestions } from "@/lib/questions";
@@ -9,8 +11,8 @@ import { applyProposal, checkReply, replyPoints, replyRequest } from "@/lib/repl
 import { BriefSchema, type Brief, type Reply } from "@/lib/schema";
 
 const load = (name: string): Brief => {
-  const f = JSON.parse(readFileSync(`tests/e2e/fixtures/${name}.json`, "utf8"));
-  const b = BriefSchema.parse({ ...f.brief, blindSpots: f.blindSpots, blindSpotSource: "live" });
+  const recorded = () => JSON.parse(readFileSync("tests/e2e/fixtures/analyze.ndjson", "utf8").trim().split("\n").at(-1)!).brief as unknown;
+  const b = name === "bakery" ? BriefSchema.parse(recorded()) : basicBrief(SAMPLES.find((x) => x.id === name)!.text);
   return { ...b, sent: readBack(b) };
 };
 const status = (b: Brief, id: string) => b.decisions.find((d) => d.id === id)!.status;
@@ -20,10 +22,11 @@ const applyAll = (b: Brief, r: Reply) => r.proposals.filter((p) => p.firm).reduc
 const CASES: { id: string; from: string; reply: (b: Brief) => string; check: (b: Brief, r: Reply, after: Brief) => void }[] = [
   {
     id: "numbered", from: "bakery",
-    reply: (b) => firstQuestions(b).map((q, i) => `${i + 1}. ${q.related.id === "approver" ? "Me and my husband Arjun" : q.related.id === "budget" ? "60,000 is the maximum" : q.related.id === "payment" ? "They pay when they collect the cake" : q.related.kind === "ambiguity" ? "Like Theobroma's website, clean with big photos" : "The bakery owner can order a cake on her phone and we see the order"}`).join("\n"),
-    check: (b, r, after) => {
-      expect(r.proposals.length).toBeGreaterThanOrEqual(firstQuestions(b).length - 1);
-      for (const q of firstQuestions(b)) if (q.related.kind === "decision" && ["approver", "budget", "payment"].includes(q.related.id)) expect(status(after, q.related.id)).toBe("confirmed");
+    reply: (b) => firstQuestions(b).map((q, i) => `${i + 1}. ${q.related.id === "budget" ? "60,000 is the maximum" : q.related.id === "payment" ? "Online with UPI" : q.options[0] ?? "Warm colours, like a cafe"}`).join("\n") + "\nThe rest is fine.",
+    check: (b, _r, after) => {
+      for (const q of firstQuestions(b)) if (["budget", "payment"].includes(q.related.id)) expect(status(after, q.related.id)).toBe("confirmed");
+      // "The rest is fine" accepts the guesses in the message, and nothing else.
+      expect(status(after, "revisions")).toBe("confirmed");
     },
   },
   {
@@ -67,8 +70,8 @@ describe.concurrent("live replies", () => {
     const seconds = (Date.now() - t0) / 1000;
     const r = checkReply(b, text, reading, points, "ai");
     const after = applyAll(b, r);
-    mkdirSync("test-results/live", { recursive: true });
-    writeFileSync(`test-results/live/reply-${id}.json`, JSON.stringify({ seconds, text, points, reading, reply: r, history: after.history, message: readBack(after) }, null, 1));
+    mkdirSync(".data/live", { recursive: true });
+    writeFileSync(`.data/live/reply-${id}.json`, JSON.stringify({ seconds, text, points, reading, reply: r, history: after.history, message: readBack(after) }, null, 1));
     for (const p of r.proposals) expect(text.slice(p.evidence.start, p.evidence.end)).toBe(p.evidence.quote);
     check(b, r, after);
   }, 130_000);

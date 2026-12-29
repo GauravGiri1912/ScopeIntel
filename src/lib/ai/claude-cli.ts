@@ -10,7 +10,7 @@ import { AIError, type AIProvider, type GenerateInput, type Tier } from "./provi
 export class ClaudeCliProvider implements AIProvider {
   readonly name = "claude-cli";
   model(tier: Tier) {
-    return tier === "reader" ? process.env.AI_READER_MODEL || "claude-opus-5-6" : process.env.AI_BUILDER_MODEL || "claude-sonnet-5-6";
+    return tier === "reader" ? process.env.AI_READER_MODEL || "claude-opus-5-6" : process.env.AI_JUDGE_MODEL || "claude-sonnet-5-6";
   }
   generate<T>({ tier, system, prompt, schema, signal }: GenerateInput<T>) {
     const jsonSchema = z.toJSONSchema(schema) as Record<string, unknown>;

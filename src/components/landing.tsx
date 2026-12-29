@@ -1,0 +1,153 @@
+"use client";
+import { ArrowRight, Check, FileText, LoaderCircle } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import type { Progress } from "@/lib/ai/pipeline";
+import { basicBrief } from "@/lib/basic";
+import { ApiError, requestBrief } from "@/lib/client-api";
+import { SAMPLES } from "@/lib/samples";
+import { AnalyzeRequestSchema, MAX_REQUEST_CHARS, type Brief } from "@/lib/schema";
+import { addProject, useProjects } from "@/lib/store";
+import { Example } from "./example";
+import { Logo, StatusMark } from "./ui";
+
+export function Header({ projects }: { projects?: number }) {
+  return (
+    <header className="on-dark bg-ink text-white">
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
+        <Logo dark />
+        <nav aria-label="Main" className="flex items-center gap-1 font-semibold">
+          <Link href="/about" className="hidden min-h-11 items-center rounded-lg px-3 hover:bg-white/10 sm:inline-flex">How it works</Link>
+          <Link href="/projects" className="inline-flex min-h-11 items-center rounded-lg px-3 hover:bg-white/10">Projects{!!projects && <span className="ml-2 rounded-full bg-white/15 px-2 text-sm tabular-nums">{projects}</span>}</Link>
+        </nav>
+      </div>
+    </header>
+  );
+}
+
+export function Landing() {
+  const router = useRouter();
+  const projects = useProjects();
+  // Until the page's code has loaded, a click would reload the page and lose the text.
+  const ready = projects !== null;
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [steps, setSteps] = useState<Progress[]>([]);
+  const [error, setError] = useState<{ message: string; offerBasic: boolean } | null>(null);
+  const abort = useRef<AbortController | null>(null);
+  const box = useRef<HTMLTextAreaElement>(null);
+  const file = useRef<HTMLInputElement>(null);
+  useEffect(() => () => abort.current?.abort(), []);
+
+  const valid = () => {
+    const r = AnalyzeRequestSchema.safeParse({ request: text });
+    if (r.success) return true;
+    setError({ message: r.error.issues[0].message, offerBasic: false });
+    box.current?.focus();
+    return false;
+  };
+  const open = (b: Brief) => { addProject(b); router.push(`/p/${b.id}`); };
+  async function run() {
+    if (busy || !valid()) return;
+    setError(null); setSteps([]); setBusy(true);
+    scrollTo({ top: 0 });
+    const c = (abort.current = new AbortController());
+    try {
+      open(await requestBrief(text, c.signal, (p) => setSteps((s) => [...s, p])));
+    } catch (e) {
+      if (!c.signal.aborted) {
+        const known = e instanceof ApiError;
+        setError({ message: known ? e.message : "Something went wrong. Please try again.", offerBasic: !known || e.code !== "bad_request" });
+      }
+      setBusy(false);
+    }
+  }
+  async function pick(f: File | undefined) {
+    if (!f) return;
+    if (f.size > 200_000 || !/\.(txt|md|eml|csv)$/i.test(f.name)) return setError({ message: "Choose a plain text file (.txt, .md, .eml or .csv) under 200 KB. For other documents, copy the text and paste it.", offerBasic: false });
+    setText((await f.text()).slice(0, MAX_REQUEST_CHARS + 1));
+    setError(null);
+  }
+
+  return (
+    <>
+      <Header projects={projects?.length} />
+      <main id="main">
+        <div className="on-dark bg-ink text-white">
+          <div className="mx-auto max-w-6xl px-4 pt-8 pb-14 sm:px-6 sm:pt-14 sm:pb-20">
+            {busy ? <Working steps={steps} text={text} onCancel={() => { abort.current?.abort(); setBusy(false); }} /> : (
+              <div className="grid items-center gap-9 lg:grid-cols-[1fr_1.05fr] lg:gap-14">
+                <div>
+                  <h1 className="text-[2.6rem] leading-[1.02] font-extrabold sm:text-6xl">Try the project before you build it</h1>
+                  <p className="mt-5 max-w-lg text-lg text-white/85">Paste your client’s message. ScopeIntel walks through everyday moments of the finished project, finds what nobody has decided, and gets the answers from your client.</p>
+                  <p className="mt-6 hidden max-w-lg text-white/85 lg:block">“Customers can order cakes online” is clear, until a customer cancels the night before.</p>
+                </div>
+                <div>
+                  <form onSubmit={(e) => { e.preventDefault(); void run(); }} className="rounded-2xl bg-white p-4 text-ink shadow-2xl sm:p-5">
+                    <label htmlFor="request" className="font-semibold">Your client’s message</label>
+                    <textarea id="request" ref={box} value={text} disabled={!ready} onChange={(e) => { setText(e.target.value); setError(null); }}
+                      onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) void run(); }}
+                      placeholder="Paste the email, chat or notes, exactly as the client wrote them" aria-describedby="request-help" aria-invalid={!!error && !error.offerBasic}
+                      className="field mt-2 block h-44 resize-y leading-relaxed sm:h-52" />
+                    <div className="mt-3 flex flex-wrap items-center gap-2">
+                      <button type="submit" disabled={!ready} className="btn-mark flex-1 px-6 sm:flex-none">Test this project<ArrowRight size={18} aria-hidden="true" /></button>
+                      <button type="button" disabled={!ready} onClick={() => file.current?.click()} className="btn-quiet min-h-11"><FileText size={18} aria-hidden="true" />Open a text file</button>
+                      <input ref={file} type="file" accept=".txt,.md,.eml,.csv,text/plain" hidden onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ""; }} />
+                      <span id="request-help" className={`ml-auto text-sm tabular-nums ${text.length > MAX_REQUEST_CHARS ? "font-bold text-stop" : "text-muted"}`}>{text.length > 1000 && `${text.length.toLocaleString("en-IN")} of ${MAX_REQUEST_CHARS.toLocaleString("en-IN")}`}</span>
+                    </div>
+                    {error && (
+                      <div role="alert" className="mt-3 rounded-xl bg-stop-soft px-4 py-3">
+                        <p className="font-semibold">{error.message}</p>
+                        {error.offerBasic && <>
+                          <p className="mt-1 text-[0.9375rem]">Your text is still here. Basic mode needs no AI: fixed rules find vague words, contradictions and missing decisions, and add a few common situations.</p>
+                          <div className="mt-3 flex flex-wrap gap-2"><button type="button" className="btn-main" onClick={() => void run()}>Try again</button><button type="button" className="btn-line" onClick={() => { if (valid()) open(basicBrief(text)); }}>Continue in Basic mode</button></div>
+                        </>}
+                      </div>
+                    )}
+                    <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line pt-4"><span className="text-[0.9375rem] text-soft">No message at hand?</span>
+                      {SAMPLES.map((s) => <button key={s.id} type="button" disabled={!ready} onClick={() => { setText(s.text); setError(null); box.current?.focus(); }} className="min-h-10 rounded-lg bg-canvas px-3 text-[0.9375rem] font-semibold hover:bg-line">{s.label}</button>)}</div>
+                  </form>
+                  <p className="mt-3 px-1 text-sm text-white/80">Remove names and private details first. The text goes to Google Gemini, or to Groq when Gemini is busy. Google may use it to improve its products. <Link href="/about#privacy" className="font-semibold underline underline-offset-2">More on privacy</Link></p>
+                </div>
+              </div>)}
+          </div>
+        </div>
+        {!busy && <Example />}
+      </main>
+    </>
+  );
+}
+
+/** Shows only steps that have really finished, and the situations as soon as the AI has written them. */
+function Working({ steps, text, onCancel }: { steps: Progress[]; text: string; onCancel: () => void }) {
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => { const t = setInterval(() => setSeconds((s) => s + 1), 1000); return () => clearInterval(t); }, []);
+  const read = steps.find((s) => s.type === "read");
+  const scenes = steps.find((s) => s.type === "imagined");
+  const tested = steps.find((s) => s.type === "tested");
+  const skipped = (step: string) => steps.some((s) => s.type === "skipped" && s.step === step);
+  const rows: [string, string, boolean][] = [
+    ["Reading what the client asked for", read ? `${read.asked} points found, ${read.confirmed} proved by the client’s words${read.conflicts ? `, ${read.conflicts} ${read.conflicts === 1 ? "contradiction" : "contradictions"}` : ""}` : "Every point needs an exact quote", !!read],
+    ["Imagining the first month in use", scenes ? `${scenes.scenes.length} everyday moments chosen` : skipped("imagined") ? "The AI could not finish this, so common situations are used" : "Cancelling, running out, who does the work, who is allowed in", !!scenes || skipped("imagined")],
+    ["Testing each moment against the message", tested ? `${tested.settled} answered, ${tested.open} open` : skipped("tested") ? "The AI could not finish this, so every moment stays open" : "No quote from the client, no pass", !!tested || skipped("tested")],
+  ];
+  return (
+    <div className="grid gap-10 lg:grid-cols-2 lg:gap-14">
+      <div>
+        <h1 className="text-4xl font-extrabold sm:text-5xl">Walking through your client’s project</h1>
+        <p className="mt-3 text-white/85">Usually 15 to 30 seconds. <span className="tabular-nums" aria-hidden="true">{seconds}s so far.</span></p>
+        <ol className="mt-8 space-y-5" aria-live="polite">{rows.map(([title, detail, done]) => (
+          <li key={title} className="flex gap-3.5">
+            <span className={`mt-0.5 grid size-7 shrink-0 place-items-center rounded-full ${done ? "pop bg-mint text-ink" : "bg-white/15"}`}>{done ? <Check size={17} strokeWidth={3} aria-label="Done" /> : <LoaderCircle size={17} className="animate-spin" aria-label="Working" />}</span>
+            <span><b className="block text-lg font-semibold">{title}</b><span className="text-white/80">{detail}</span></span>
+          </li>))}</ol>
+        <button type="button" onClick={onCancel} className="btn mt-8 border border-white/40 hover:bg-white/10">Cancel</button>
+      </div>
+      <div className="self-start rounded-2xl bg-white p-5 text-ink sm:p-6">
+        {scenes ? <><p className="font-semibold">Imagine it is live</p><ul className="mt-3 divide-y divide-line">{scenes.scenes.map((s, i) => <li key={s} style={{ animationDelay: `${i * 130}ms` }} className="rise flex gap-3 py-3 font-display text-lg leading-snug font-semibold"><StatusMark kind="missing" label="Not tested yet" />{s}</li>)}</ul></>
+          : <><p className="font-semibold">The message</p><p className="mt-2 line-clamp-[10] leading-relaxed whitespace-pre-wrap text-soft">{text}</p></>}
+      </div>
+    </div>
+  );
+}

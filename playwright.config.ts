@@ -1,4 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 const external = process.env.BASE_URL;
 export default defineConfig({
@@ -14,6 +16,6 @@ export default defineConfig({
     { name: "desktop", use: { ...devices["Desktop Chrome"], viewport: { width: 1366, height: 850 } } },
     { name: "phone", use: { ...devices["Pixel 7"] } },
   ],
-  // No API key here on purpose, so the "AI is not available" path is tested for real.
-  webServer: external ? undefined : { command: "npm start -- -p 3100", url: "http://localhost:3100", reuseExistingServer: false, env: { ANTHROPIC_API_KEY: "", GEMINI_API_KEY: "", GROQ_API_KEY: "", AI_PROVIDER: "" } },
+  // A new, empty database for every run. No API key here on purpose, so the "AI is not available" path is tested for real.
+  webServer: external ? undefined : { command: "npm start -- -p 3100", url: "http://localhost:3100", reuseExistingServer: false, env: { ANTHROPIC_API_KEY: "", GEMINI_API_KEY: "", GROQ_API_KEY: "", AI_PROVIDER: "", DATABASE_URL: "", LOCAL_DB_DIR: join(tmpdir(), `scopeintel-e2e-${Date.now()}`) } },
 });

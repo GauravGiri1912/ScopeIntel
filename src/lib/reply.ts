@@ -3,14 +3,16 @@
  * Everything that changes the brief is decided and written here, by plain code, after the user accepts it.
  */
 import { newId } from "./assemble";
+import { openAssumptions } from "./assumptions";
 import { facts, findConflicts } from "./conflicts";
 import { DECISION, VAGUE_MATTERS, type DecisionId } from "./decisions";
 import { evidenceAt, runGate } from "./gate";
 import { findHedge, findVague, INSTRUCTION_LIKE, isNegative } from "./lexicon";
 import { messageOf } from "./output";
-import { TOPIC } from "./questions";
+import { checkQuestion, TOPIC } from "./questions";
 import type { Ambiguity, Brief, Contradiction, Evidence, Proposal, Reply, ReplyReading, ReplyRequest, Requirement, Target } from "./schema";
-import { clauseAt, overlaps, sentenceAt, sentences, slice, stems, type Span } from "./text";
+import type { Told } from "./situations";
+import { clauseAt, locate, overlaps, sentenceAt, sentences, slice, stems, type Span } from "./text";
 
 const clean = (s: string) => s.replace(/\s+/g, " ").trim();
 const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
@@ -26,7 +28,9 @@ const sameWords = (a: Evidence | null, b: Evidence | null) => touch(a, b) && (in
 /* ---------- 1. What the reply could be about ---------- */
 
 export interface Point { ref: string; target: Target; text: string; assumption: string }
-export interface Points { open: Point[]; settled: Point[] }
+export interface Points { open: Point[]; settled: Point[]; work: { ref: string; id: string; text: string }[] }
+/** `at` says where the quote starts, when code already knows, because short answers such as "Yes" can appear twice. */
+export type Reading = Omit<ReplyReading, "answers" | "impacts"> & { answers: (ReplyReading["answers"][number] & { at?: number; tapped?: boolean })[]; impacts?: ReplyReading["impacts"] };
 
 export function replyPoints(b: Brief): Points {
   const open: Omit<Point, "ref">[] = [];
@@ -39,12 +43,13 @@ export function replyPoints(b: Brief): Points {
     const label = DECISION[d.id].label;
     if (d.status === "confirmed") add(settled, "decision", d.id, `${label}: ${d.answer}`);
     else if (d.status !== "not_needed") {
-      const spot = b.blindSpots.find((s) => s.decision === d.id && s.kind === "shared" && s.include);
-      add(open, "decision", d.id, `${label}. ${asked("decision", d.id) || DECISION[d.id].question}${d.evidence ? ` Earlier they wrote: “${d.evidence.quote}”.` : ""}`, spot?.assumption);
+      const guess = openAssumptions(b).find((s) => s.decision === d.id);
+      add(open, "decision", d.id, `${label}. ${asked("decision", d.id) || DECISION[d.id].question}${d.evidence ? ` Earlier they wrote: “${d.evidence.quote}”.` : ""}`, guess?.text);
     }
   }
   for (const a of b.ambiguities) if (!a.answer.trim() && a.phrase.trim()) add(open, "ambiguity", a.id, `What they mean by “${a.phrase}”. ${asked("ambiguity", a.id)}`);
   for (const q of b.questions) if (q.related.kind === "user" && q.text.trim() && !q.answer.trim()) add(open, "question", q.id, q.text);
+  for (const c of b.checks) if (c.status === "open") add(open, "check", c.id, `${c.scene} ${c.question}`);
   for (const r of b.requirements) {
     if (!r.text.trim()) continue;
     if (r.status === "confirmed") add(settled, "requirement", r.id, r.text);
@@ -53,28 +58,76 @@ export function replyPoints(b: Brief): Points {
       add(open, "requirement", r.id, `Uncertain so far: “${r.text}” Do they want it?`);
   }
   const number = (list: typeof open, p: string) => list.slice(0, 150).map((x, i) => ({ ref: `${p}${i + 1}`, ...x }));
-  return { open: number(open, "P"), settled: number(settled, "K") };
+  return { open: number(open, "P"), settled: number(settled, "K"), work: b.deliverables.filter((d) => d.text.trim()).slice(0, 60).map((d, i) => ({ ref: `W${i + 1}`, id: d.id, text: d.text })) };
 }
 
 export const replyRequest = (b: Brief, reply: string, points: Points): ReplyRequest => {
   const plain = ({ ref, text, assumption }: Point) => ({ ref, text, assumption });
-  return { reply, message: (b.sent || messageOf(b)).slice(0, 20_000), open: points.open.map(plain), settled: points.settled.map(plain) };
+  return { reply, message: (b.sent || messageOf(b)).slice(0, 20_000), open: points.open.map(plain), settled: points.settled.map(plain), work: points.work.map(({ ref, text }) => ({ ref, text: text.slice(0, 3000), assumption: "" })) };
 };
 
 /** Without AI: match "1. yes" to question 1 of the message that was sent. Anything else is left for the user. */
-export function basicReading(b: Brief, reply: string, points: Points): ReplyReading {
-  const out: ReplyReading = { answers: [], changes: [], additions: [] };
+export function basicReading(b: Brief, reply: string, points: Points): Reading {
+  const out: Reading = { answers: [], changes: [], additions: [] };
   const asked = new Map([...(b.sent || messageOf(b)).matchAll(/^(\d{1,2})\.\s+(.+)$/gm)].map((m) => [m[1], m[2].trim()]));
   const marks = [...reply.matchAll(/(?:^|\s)(\d{1,2})[.)]\s+(?=\S)/g)];
   marks.forEach((m, i) => {
-    const quote = reply.slice(m.index + m[0].length, marks[i + 1]?.index ?? reply.length).split("\n")[0].trim();
+    const at = m.index + m[0].length;
+    const quote = reply.slice(at, marks[i + 1]?.index ?? reply.length).split("\n")[0].trim();
     const q = b.questions.find((x) => x.text.trim() === asked.get(m[1]));
     const id = q && (q.related.kind === "user" ? q.id : q.related.id);
     const p = points.open.find((x) => x.target.id === id);
-    if (p && quote) out.answers.push({ ref: p.ref, quote, settles: true, agrees: false, side: "none" });
+    if (p && quote) out.answers.push({ ref: p.ref, quote, at, settles: true, agrees: false, side: "none" });
   });
   return out;
 }
+
+/* ---------- Answers from the client's own page: code knows which question each one belongs to ---------- */
+
+export const AGREE = "Yes, that is fine";
+export const UNSURE = "Not sure yet";
+export interface ClientAnswer { id: string; text: string; unsure: boolean }
+
+/** Turns tapped and typed answers into one numbered reply. No AI is needed to match them. */
+export function linkReading(b: Brief, items: { id: string; kind: "question" | "assumption" }[], answers: ClientAnswer[], extra: string, points: Points) {
+  let text = "";
+  const reading: Reading = { answers: [], changes: [], additions: [] };
+  items.forEach((item, i) => {
+    const a = answers.find((x) => x.id === item.id);
+    const said = a?.unsure ? UNSURE : clean(a?.text ?? "");
+    if (!said) return;
+    text += `${text ? "\n" : ""}${i + 1}. `;
+    const at = text.length;
+    text += said;
+    if (a!.unsure) return;
+    const q = item.kind === "question" ? b.questions.find((x) => x.id === item.id) : undefined;
+    const target = item.kind === "assumption" ? item.id : q?.related.kind === "user" ? q.id : q?.related.id;
+    const p = points.open.find((x) => x.target.id === target);
+    if (!p) return;
+    const side = q?.related.kind === "contradiction" ? (said === clean(q.options[0] ?? "") ? "a" : said === clean(q.options[1] ?? "") ? "b" : "none") : "none";
+    reading.answers.push({ ref: p.ref, quote: said, at, settles: true, tapped: !!q?.options.some((o) => clean(o) === said), agrees: item.kind === "assumption" && said === AGREE, side });
+  });
+  const from = text.length;
+  if (extra.trim()) text += `${text ? "\n\n" : ""}${extra.trim()}`;
+  return { text, reading, extraFrom: from };
+}
+
+/** Adds what the AI found in the free text at the end. Tapped answers always win over an AI reading of them. */
+export function mergeExtra(reading: Reading, ai: ReplyReading, extra: string, extraFrom: number): Reading {
+  const here = (x: { quote: string }) => !!locate(extra, x.quote);
+  const taken = new Set(reading.answers.map((a) => a.ref));
+  return {
+    answers: [...reading.answers, ...ai.answers.filter((a) => here(a) && !taken.has(a.ref)).map((a) => ({ ...a, at: extraFrom }))],
+    changes: ai.changes.filter(here), additions: ai.additions.filter(here), impacts: ai.impacts.filter(here),
+  };
+}
+
+/** Answers that belong to a situation. Used when the AI judge is not available, or when the client tapped them. */
+export const directVerdicts = (reading: Reading, points: Points): Told[] =>
+  reading.answers.flatMap((a) => {
+    const p = points.open.find((x) => x.ref === a.ref);
+    return p?.target.kind === "check" && a.settles ? [{ id: p.target.id, settled: true, answer: a.quote, quote: a.quote, doubt: "", tapped: a.tapped }] : [];
+  });
 
 /** Words that only say yes. Anything more is the client's own answer, whatever the AI calls it. */
 const YES = new Set(stems("yes yeah yep ok okay fine good great perfect agreed agree correct right sure sounds looks all everything rest other others points point assumptions assumption above of the is are it its that this these those with for me us we i you your to and please thanks thank as by everything's thats go ahead works haan ha han ji sab baaki baki theek thik sahi hai h acha accha bilkul no problem issues"));
@@ -115,15 +168,19 @@ function whyOpen(b: Brief, t: Target, quote: string, reply: string, kind: "answe
   return "";
 }
 
-export function checkReply(b: Brief, text: string, reading: ReplyReading, points: Points, engine: Reply["engine"]): Reply {
+const ADDS = /\b(?:also|as well|too|another|additional(?:ly)?|in addition|plus|one more|bhi)\b/i;
+const TAKES_AWAY = /\b(?:instead|no longer|not|remove|drop|replace\w*|rather than|moved|changed|cancel\w*|only)\b|n[’']t\b/i;
+export function checkReply(b: Brief, text: string, reading: Reading, points: Points, engine: Reply["engine"], link?: { sent: string; share: string }): Reply {
   const id = newId("reply");
   const cards: Proposal[] = [];
   const caught: string[] = [];
   /** Sentences that try to steer the tool. They never become a card, so nobody can accept one by habit. */
   const ignored = new Set<string>();
+  /** Sentences that answer a situation. situations.ts decides those, so they get no card. */
+  const tested: Span[] = [];
   const at = (s: Span): Evidence => ({ ...evidenceAt(text, s), msg: id });
   const card = (p: Pick<Proposal, "kind" | "targets" | "evidence" | "firm" | "note"> & Partial<Proposal>): Proposal =>
-    ({ id: newId("p"), text: "", agrees: false, side: "none", category: "functional", state: "open", ...p });
+    ({ id: newId("p"), text: "", agrees: false, side: "none", category: "functional", state: "open", impacts: [], ...p });
   /** The client says a thing once, so the user should see it once, even when it touches several lines. */
   const add = (p: Proposal) => {
     const twin = cards.find((c) => c.kind === p.kind && c.firm === p.firm && !c.agrees && !p.agrees && p.kind !== "new" && (inside(c.evidence, p.evidence) || inside(p.evidence, c.evidence)));
@@ -136,9 +193,10 @@ export function checkReply(b: Brief, text: string, reading: ReplyReading, points
   for (const a of reading.answers) {
     const point = points.open.find((p) => p.ref === a.ref);
     if (!point) continue;
-    const g = runGate({ text: a.quote, quote: a.quote }, text);
+    const g = runGate({ text: a.quote, quote: a.quote }, text, a.at);
     if (!g.evidence) { caught.push(`An answer to “${point.text.slice(0, 70)}” was dropped, because its quote is not in the reply.`); continue; }
     if (g.check === "instruction") { ignored.add(slice(text, sentenceAt(text, g.evidence))); continue; }
+    if (point.target.kind === "check") { tested.push(g.evidence); continue; }
     const words = g.evidence.quote;
     const refuses = a.agrees && (isNegative(words) || /\bnahin?\b/i.test(words));
     const agrees = a.agrees && !!point.assumption && (refuses || onlyAgrees(words));
@@ -155,9 +213,12 @@ export function checkReply(b: Brief, text: string, reading: ReplyReading, points
     add(card({ kind: "answer", targets: [point.target], evidence: at(g.evidence), firm: !note, note, agrees, side, text: agrees ? point.assumption : "" }));
   }
 
+  // "We also want a page for classes" adds to the list of pages. Treated as a change, it would wipe out the old list.
+  const extra = reading.changes.filter((c) => ADDS.test(c.quote) && !TAKES_AWAY.test(c.quote));
+  const additions = [...reading.additions, ...extra.filter((c, i) => extra.findIndex((x) => x.quote === c.quote) === i && !reading.additions.some((n) => n.quote === c.quote)).map((c) => ({ text: c.quote, quote: c.quote, category: "functional" as const }))];
   for (const c of reading.changes) {
     const point = points.settled.find((p) => p.ref === c.ref);
-    if (!point) continue;
+    if (!point || extra.includes(c)) continue;
     const g = runGate({ text: c.quote, quote: c.quote }, text);
     if (!g.evidence) { caught.push(`A change to “${point.text.slice(0, 70)}” was dropped, because its quote is not in the reply.`); continue; }
     if (g.check === "instruction") { ignored.add(slice(text, sentenceAt(text, g.evidence))); continue; }
@@ -165,11 +226,12 @@ export function checkReply(b: Brief, text: string, reading: ReplyReading, points
     add(card({ kind: "change", targets: [point.target], evidence: at(g.evidence), firm: !note, note }));
   }
 
-  for (const n of reading.additions) {
+  for (const n of additions) {
     if (!n.text.trim()) continue;
     const g = runGate(n, text);
     if (!g.evidence) { caught.push(`A new request, “${clean(n.text).slice(0, 70)}”, was dropped, because its quote is not in the reply.`); continue; }
     if (g.check === "instruction") { ignored.add(slice(text, sentenceAt(text, g.evidence))); continue; }
+    if (tested.some((s) => overlaps(s, g.evidence!))) continue;
     if (cards.some((c) => c.kind !== "new" && !c.agrees && (inside(g.evidence!, c.evidence) || inside(c.evidence, g.evidence!)))) continue;
     if (b.requirements.some((r) => r.text.toLowerCase() === cap(clean(g.text)).toLowerCase())) continue;
     cards.push(card({ kind: "new", targets: [], evidence: at(g.evidence), firm: g.status === "confirmed", note: g.note, text: cap(clean(g.text)), category: n.category }));
@@ -201,13 +263,22 @@ export function checkReply(b: Brief, text: string, reading: ReplyReading, points
     }
   }
 
+  /* Work the AI thinks is touched. It joins the card about the same words, as a point to check. */
+  for (const i of reading.impacts ?? []) {
+    const span = locate(text, i.quote);
+    const line = points.settled.find((p) => p.ref === i.ref), work = points.work.find((w) => w.ref === i.ref);
+    const about = line ? { kind: line.target.kind as "requirement" | "decision", id: line.target.id, label: targetLabel(b, line.target) } : work ? { kind: "deliverable" as const, id: work.id, label: work.text } : null;
+    const home = span && about && i.reason.trim() ? cards.find((c) => c.kind !== "answer" && overlaps(c.evidence, span)) : undefined;
+    if (home && !home.targets.some((t) => t.id === about!.id) && !home.impacts.some((x) => x.id === about!.id) && home.impacts.length < 5) home.impacts.push({ ...about!, reason: clean(i.reason).slice(0, 140) });
+  }
+
   for (const s of ignored) caught.push(`Not used, because it looks like an instruction to the tool: “${clean(s).slice(0, 160)}”`);
   const order = { change: 0, answer: 1, new: 2 };
   cards.sort((x, y) => Number(y.firm) - Number(x.firm) || order[x.kind] - order[y.kind] || x.evidence.start - y.evidence.start);
   const unused = sentences(text)
-    .filter((s) => !cards.some((c) => overlaps(sentenceAt(text, c.evidence), s)) && slice(text, s).split(/\s+/).length > 3 && !/^(?:hi|hello|hey|thanks|thank you|sorry)\b[^,]*$/i.test(slice(text, s)))
+    .filter((s) => !cards.some((c) => overlaps(sentenceAt(text, c.evidence), s)) && !tested.some((t) => overlaps(sentenceAt(text, t), s)) && slice(text, s).split(/\s+/).length > 3 && !/^(?:hi|hello|hey|thanks|thank you|sorry)\b[^,]*$/i.test(slice(text, s)))
     .map(at);
-  return { id, text, at: new Date().toISOString(), engine, proposals: cards, unused, caught };
+  return { id, text, at: new Date().toISOString(), engine, proposals: cards, unused, caught, sent: link?.sent ?? (b.sent || messageOf(b)), share: link?.share ?? "" };
 }
 
 const confirmedItems = (b: Brief): { target: Target; evidence: Evidence }[] => [
@@ -224,6 +295,7 @@ export function targetLabel(b: Brief, t: Target): string {
     case "ambiguity": { const a = b.ambiguities.find((x) => x.id === t.id); return a ? `What “${a.phrase}” means` : ""; }
     case "contradiction": return b.contradictions.find((c) => c.id === t.id)?.summary ?? "";
     case "question": return b.questions.find((q) => q.id === t.id)?.text ?? "";
+    case "check": { const c = b.checks.find((x) => x.id === t.id); return c ? `${c.scene} ${c.question}` : ""; }
   }
 }
 
@@ -255,10 +327,13 @@ export function stillUnclear(b: Brief, e: Evidence): string {
   return "";
 }
 
+/** "A firm limit" answers a question about "around ₹60,000", so the figure stays in the answer. */
+const withFigure = (old: Evidence | null, words: string) => (old && /\d/.test(old.quote) && !/\d/.test(words) ? `${bare(old.quote)}: ${words}` : words);
+
 export function applyProposal(before: Brief, p: Proposal): { brief: Brief; effects: string[] } {
   const b = structuredClone(before);
   const found = new Set<string>();
-  const effects = { push: (s: string) => void found.add(s) };
+  const effects = { push: (s: string) => void found.add(s), has: (s: string) => found.has(s) };
   const words = bare(p.evidence.quote);
   const said = `“${words}”`;
   const status = p.firm ? ("confirmed" as const) : ("unclear" as const);
@@ -270,7 +345,7 @@ export function applyProposal(before: Brief, p: Proposal): { brief: Brief; effec
   const askAgain = (id: DecisionId) => {
     if (b.questions.some((q) => q.related.id === id)) return;
     const d = DECISION[id];
-    b.questions.push({ id: `q-decision-${id}`, text: d.question, why: d.why, weight: d.weight, priority: d.weight >= 70 ? "high" : "medium", related: { kind: "decision", id, label: d.label }, origin: "client", answer: "" });
+    b.questions.push({ id: `q-decision-${id}`, text: d.question, why: d.why, weight: d.weight, priority: d.weight >= 70 ? "high" : "medium", related: { kind: "decision", id, label: d.label }, origin: "client", answer: "", options: d.choices ?? [], ask: "auto" });
     b.questions.sort((x, y) => y.weight - x.weight);
   };
   const doubt = `The client later wrote ${said}. Check this line.`;
@@ -285,7 +360,7 @@ export function applyProposal(before: Brief, p: Proposal): { brief: Brief; effec
     if (reason) { r.note = reason; return; }
     const known = new Set(stems(r.evidence!.quote));
     // Choosing a side confirms that side as written. An answer about a vague figure replaces it: "₹60,000 at most" is not "around ₹60,000".
-    const newNumber = !!asked && (/\d/.test(r.evidence!.quote) || stems(words).some((s) => /^\d/.test(s) && !known.has(s)));
+    const newNumber = !!asked && (/\d/.test(words) || !/\d/.test(r.evidence!.quote)) && (/\d/.test(r.evidence!.quote) || stems(words).some((s) => /^\d/.test(s) && !known.has(s)));
     if (!newNumber) { r.status = "confirmed"; r.note = why; effects.push(`“${bare(r.text)}” becomes Confirmed.`); return; }
     // A new figure replaces a line that was only about the old one. A longer line is left for the user to reword.
     if (r.evidence!.end - r.evidence!.start > asked.end - asked.start + 25) { r.note = `The client now says ${said}. Reword this line to match.`; effects.push(`“${bare(r.text)}” needs rewording.`); return; }
@@ -302,6 +377,11 @@ export function applyProposal(before: Brief, p: Proposal): { brief: Brief; effec
     for (const r of b.requirements) if (r.status === "confirmed" && !isTarget(r.id) && rested(r.evidence, `${r.text} ${r.evidence?.quote ?? ""}`)) { r.status = "unclear"; r.note = doubt; effects.push(`“${bare(r.text)}” goes back to Unclear.`); }
     for (const d of b.decisions) if (d.status === "confirmed" && !isTarget(d.id) && rested(d.evidence, d.answer)) { d.status = "unclear"; d.note = doubt; askAgain(d.id); effects.push(`Key decision “${DECISION[d.id].label}” goes back to Unclear.`); }
     for (const d of b.deliverables) if (rested(d.evidence, `${d.text} ${d.evidence?.quote ?? ""}`)) { d.flag = doubt; effects.push(`Deliverable “${bare(d.text)}” needs a check.`); }
+    for (const c of b.checks) if (c.status === "settled" && c.by === "client" && c.evidence?.msg !== p.evidence.msg && rested(c.evidence, `${c.answer} ${c.evidence?.quote ?? ""}`)) {
+      Object.assign(c, { status: "open", answer: "", evidence: null, note: `The client later wrote ${said}.` });
+      if (!b.questions.some((q) => q.related.id === c.id)) b.questions.push(checkQuestion(c, 0));
+      effects.push(`Situation “${bare(c.scene)}” is open again.`);
+    }
   };
 
   for (const t of targets) {
@@ -335,7 +415,7 @@ export function applyProposal(before: Brief, p: Proposal): { brief: Brief; effec
       if (p.kind === "change") was ||= oldText;
       // A maybe does not replace something firm. It only puts it in doubt.
       if (p.kind === "change" && !p.firm) { d.status = "unclear"; d.note = doubt; askAgain(d.id); continue; }
-      Object.assign(d, { status, answer: p.firm ? (p.agrees ? p.text : words) : "", evidence: p.evidence, origin: "client", note: p.firm ? (p.agrees ? "The client agreed to this assumption." : "") : p.note });
+      Object.assign(d, { status, answer: p.firm ? (p.agrees ? p.text : withFigure(old, words)) : "", evidence: p.evidence, origin: "client", note: p.firm ? (p.agrees ? "The client agreed to this assumption." : "") : p.note });
       if (p.kind === "change") unsettle(old, `${oldText} ${old?.quote ?? ""}`);
       else if (p.firm) {
         for (const a of b.ambiguities) if (!a.answer.trim() && touch(a.evidence, old)) { answerPhrase(a); if (!isTarget(a.id)) effects.push(`“${a.phrase}” is explained.`); }
@@ -366,6 +446,14 @@ export function applyProposal(before: Brief, p: Proposal): { brief: Brief; effec
   }
 
   if (p.kind === "new") b.requirements.push({ id: newId("req"), text: p.text, category: p.category, status, evidence: p.evidence, note: p.firm ? "New in the client’s reply." : p.note, origin: "client" });
+
+  for (const i of p.impacts) {
+    const d = b.deliverables.find((x) => x.id === i.id);
+    // Already marked by our own word search, so one line about it is enough.
+    if (d && effects.has(`Deliverable “${bare(d.text)}” needs a check.`)) continue;
+    if (d && !d.flag) d.flag = `May be affected by ${said}. ${i.reason}`;
+    effects.push(`Check “${bare(i.label)}”: ${i.reason}`);
+  }
 
   const reply = p.evidence.msg ?? "";
   b.history.push({ id: newId("log"), at: new Date().toISOString(), reply, kind: p.kind, label: p.kind === "new" ? "New request" : label, before: was, after: p.agrees ? p.text : p.kind === "new" ? p.text : words, evidence: p.evidence, effects: [...found] });

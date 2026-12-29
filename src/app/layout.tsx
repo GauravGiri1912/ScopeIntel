@@ -1,40 +1,24 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
-import Link from "next/link";
 import "./globals.css";
 
-const hind = localFont({
-  variable: "--font-hind",
-  src: [
-    { path: "./fonts/Hind-Regular.ttf", weight: "400" },
-    { path: "./fonts/Hind-SemiBold.ttf", weight: "600" },
-    { path: "./fonts/Hind-Bold.ttf", weight: "700" },
-  ],
-});
-const shrikhand = localFont({ variable: "--font-shrikhand", src: "./fonts/Shrikhand-Regular.ttf" });
+const head = localFont({ variable: "--font-head", src: "./fonts/bricolage.woff2", weight: "200 800" });
+const body = localFont({ variable: "--font-body", src: "./fonts/instrument.woff2", weight: "400 700" });
+/** Only for the rupee sign and Hindi text, which the other two fonts do not have. */
+const hind = localFont({ variable: "--font-hind", src: [{ path: "./fonts/Hind-Regular.ttf", weight: "400" }, { path: "./fonts/Hind-Bold.ttf", weight: "700" }], preload: false });
 
 export const metadata: Metadata = {
-  title: { default: "ScopeIntel: find what the client forgot to say", template: "%s | ScopeIntel" },
-  description: "Turn a client's message into a project brief that confirms only what they really said, shows the guesses you are about to make, and tracks what each reply changes.",
+  title: { default: "ScopeIntel: try the project before you build it", template: "%s | ScopeIntel" },
+  description: "Paste a client's message. ScopeIntel walks through everyday moments of the finished project, finds what nobody has decided, and gets the answers from your client.",
 };
 export const viewport: Viewport = { themeColor: "#2b1436" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${hind.variable} ${shrikhand.variable} antialiased`}>
-      <body className="flex min-h-dvh flex-col">
+    <html lang="en" className={`${head.variable} ${body.variable} ${hind.variable} antialiased`}>
+      <body className="min-h-dvh">
         <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-white focus:p-3">Skip to content</a>
-        <header className="no-print bg-ink text-white">
-          <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-4 sm:px-6">
-            <Link href="/" className="font-display text-[1.6rem] leading-none text-mari">ScopeIntel</Link>
-            <nav aria-label="Main" className="flex gap-1 text-[0.9375rem] font-semibold">
-              <Link href="/" className="rounded-md px-3 py-2 hover:bg-white/10">New brief</Link>
-              <Link href="/#drafts" className="hidden rounded-md px-3 py-2 hover:bg-white/10 sm:block">Drafts</Link>
-              <Link href="/about" className="rounded-md px-3 py-2 hover:bg-white/10">How it works</Link>
-            </nav>
-          </div>
-        </header>
-        <main id="main" className="flex-1">{children}</main>
+        {children}
       </body>
     </html>
   );

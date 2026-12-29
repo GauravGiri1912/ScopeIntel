@@ -10,7 +10,7 @@ export class GroqProvider implements AIProvider {
   readonly name = "groq";
   constructor(private apiKey: string) {}
   model(tier: Tier) {
-    return tier === "reader" ? process.env.GROQ_READER_MODEL || "openai/gpt-oss-120b" : process.env.GROQ_BUILDER_MODEL || "openai/gpt-oss-20b";
+    return tier === "reader" ? process.env.GROQ_READER_MODEL || "openai/gpt-oss-120b" : process.env.GROQ_JUDGE_MODEL || "openai/gpt-oss-20b";
   }
   async generate<T>({ tier, system, prompt, schema, signal }: GenerateInput<T>) {
     const jsonSchema = z.toJSONSchema(schema) as Record<string, unknown>;
@@ -26,7 +26,7 @@ export class GroqProvider implements AIProvider {
           messages: [{ role: "system", content: system }, { role: "user", content: prompt }],
           response_format: { type: "json_schema", json_schema: { name: "answer", strict: true, schema: jsonSchema } },
           reasoning_effort: "low",
-          max_completion_tokens: tier === "reader" ? 4_500 : 800,
+          max_completion_tokens: tier === "reader" ? 4_500 : 2_500,
         }),
       });
     } catch (e) {

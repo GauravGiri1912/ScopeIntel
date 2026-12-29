@@ -7,21 +7,21 @@ interface GeminiResponse {
 }
 
 /**
- * The free plan allows 15 calls a minute for each model, so the reader and the five builders use
+ * The free plan allows 15 calls a minute for each model, so reading and judging use
  * different ones. As a backup, each tier uses the other one. On 28 December 2026 the larger Flash
  * models were too slow on the free plan (18 seconds or more for one word).
  */
-const MODELS: Record<Tier, string> = { reader: "gemini-3.5-flash-lite", builder: "gemini-3.1-flash-lite" };
+const MODELS: Record<Tier, string> = { reader: "gemini-3.5-flash-lite", judge: "gemini-3.1-flash-lite" };
 export class GeminiProvider implements AIProvider {
   readonly name: string;
   /** These models normally answer in 1 to 10 seconds. */
-  readonly patience = { reader: 35_000, builder: 9_000 };
+  readonly patience = { reader: 25_000, judge: 16_000 };
   constructor(private apiKey: string, private backup = false) {
     this.name = backup ? "gemini-backup" : "gemini";
   }
   model(tier: Tier) {
-    if (this.backup) return MODELS[tier === "reader" ? "builder" : "reader"];
-    return (tier === "reader" ? process.env.AI_READER_MODEL : process.env.AI_BUILDER_MODEL) || MODELS[tier];
+    if (this.backup) return MODELS[tier === "reader" ? "judge" : "reader"];
+    return (tier === "reader" ? process.env.AI_READER_MODEL : process.env.AI_JUDGE_MODEL) || MODELS[tier];
   }
   async generate<T>({ tier, system, prompt, schema, signal }: GenerateInput<T>) {
     const responseJsonSchema = z.toJSONSchema(schema) as Record<string, unknown>;
@@ -34,7 +34,7 @@ export class GeminiProvider implements AIProvider {
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: system }] },
           contents: [{ role: "user", parts: [{ text: prompt }] }],
-          generationConfig: { responseMimeType: "application/json", responseJsonSchema, maxOutputTokens: tier === "reader" ? 24_000 : 6_000, thinkingConfig: { thinkingLevel: tier === "reader" ? "high" : "low" } },
+          generationConfig: { responseMimeType: "application/json", responseJsonSchema, maxOutputTokens: tier === "reader" ? 24_000 : 6_000, thinkingConfig: { thinkingLevel: tier === "reader" ? "high" : "medium" } },
         }),
       });
     let res: Response;
