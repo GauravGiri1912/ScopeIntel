@@ -4,6 +4,7 @@ import { openAssumptions } from "@/lib/assumptions";
 import { DECISION } from "@/lib/decisions";
 import { briefParts, briefText } from "@/lib/output";
 import { openQuestions } from "@/lib/questions";
+import { recordedOn } from "@/lib/sample";
 import type { Brief, Evidence } from "@/lib/schema";
 import { replyLabel, useProject } from "../project";
 import { CopyButton } from "../ui";
@@ -33,7 +34,7 @@ export function BriefView() {
       <ViewTitle title="Brief" intro="Written from checked points only. Change it on the other pages and it follows.">
         <div className="flex flex-wrap gap-2"><button type="button" className="btn-main" onClick={() => window.print()}><Printer size={18} aria-hidden="true" />Print or save as PDF</button><button type="button" className="btn-line" onClick={() => download(b)}><Download size={18} aria-hidden="true" />Text file</button><CopyButton className="btn-line" what="complete brief" text={() => briefText(b)} /></div></ViewTitle>
       <article data-testid="paper" className="paper card mx-auto max-w-3xl space-y-9 px-5 py-8 shadow-(--shadow-lift) sm:px-12 sm:py-12">
-        <header><p className="text-[0.9375rem] text-soft">Project brief, {day(b.updatedAt)}{b.from.trim() && `, prepared by ${b.from.trim()}`}</p><h2 className="mt-1.5 text-3xl font-extrabold sm:text-4xl">{b.title || "Untitled project"}</h2>
+        <header><p className="text-[0.9375rem] text-soft">Project brief, {day(b.updatedAt)}{b.from.trim() && `, prepared by ${b.from.trim()}`}</p>{b.sample && <p className="mt-1.5 font-semibold">Sample project. The AI results were recorded on {recordedOn(b)}, and our team wrote the client’s words.</p>}<h2 className="mt-1.5 text-3xl font-extrabold sm:text-4xl">{b.title || "Untitled project"}</h2>
           <p className="mt-4 border-l-4 border-ink pl-4"><b>{left ? `${left} ${left === 1 ? "point is" : "points are"} still to be confirmed.` : "Every point is settled."}</b>{b.replies.length > 0 && ` Includes ${b.replies.length} ${b.replies.length === 1 ? "reply" : "replies"} from the client.`}</p>
           <p className="mt-3 text-sm text-soft">“Included” and “decided” mean the client wrote it, unless marked “added by us”. This brief is a working document, not a contract.</p></header>
 

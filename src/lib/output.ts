@@ -126,7 +126,7 @@ const TITLES: Record<SectionId, string> = {
 export function briefText(b: Brief): string {
   const { settled, total } = settledCount(b);
   const ready = readiness(b);
-  const head = `# ${b.title}\n\n**${ready.title}.** ${ready.detail}\n\n${settled} of ${total} key decisions settled. “Confirmed” means the client wrote it. This brief is not a contract.`;
+  const head = `# ${b.title}\n\n${b.sample ? `Sample project. The AI results were recorded on ${b.sample.recorded}, and our team wrote the client’s words.\n\n` : ""}**${ready.title}.** ${ready.detail}\n\n${settled} of ${total} key decisions settled. “Confirmed” means the client wrote it. This brief is not a contract.`;
   const body = SECTION_IDS.map((id) => [TITLES[id], sectionText(b, id)] as const).filter(([, t]) => t).map(([t, x]) => `## ${t}\n\n${x}`);
   return [head, ...body].join("\n\n") + "\n";
 }

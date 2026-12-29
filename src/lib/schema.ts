@@ -179,6 +179,8 @@ export const BriefSchema = z.object({
   sent: z.string().default(""),
   replies: z.array(ReplySchema).default([]),
   history: z.array(HistorySchema).default([]),
+  /** Set on the sample that ships with the app: the day its AI results were recorded. */
+  sample: z.object({ recorded: z.string(), answered: z.boolean() }).nullable().default(null),
 });
 export type Brief = z.infer<typeof BriefSchema>;
 export type Requirement = Brief["requirements"][number];

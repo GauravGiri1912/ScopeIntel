@@ -8,6 +8,7 @@ import { readiness } from "@/lib/readiness";
 import { linkRound } from "@/lib/rounds";
 import type { Brief, Evidence } from "@/lib/schema";
 import { updateProject, useProjects, useSaveState } from "@/lib/store";
+import { SampleNote, Steps, Tip } from "./guide";
 import { Header } from "./landing";
 import { go, ProjectContext, useHash, VIEWS, type Change, type View } from "./project";
 import { Logo } from "./ui";
@@ -96,6 +97,7 @@ function Editor({ b }: { b: Brief }) {
               <p className="font-display text-xl font-bold">{link.busy ? `Running the same ${b.checks.length} situations on the new answers` : "Your client answered"}</p>
               {link.busy ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : <button type="button" className="btn-main" onClick={link.bring}>Read the answers and test again</button>}</div>}
             {link.error && <p role="alert" className="no-print mb-5 rounded-xl bg-stop-soft px-4 py-3">{link.error}</p>}
+            <SampleNote /><Steps /><Tip key={view} view={view} />
             {view === "overview" && <OverviewView />}{view === "scope" && <ScopeView />}{view === "checks" && <ChecksView />}{view === "client" && <ClientView />}{view === "brief" && <BriefView />}
           </div>
         </main>

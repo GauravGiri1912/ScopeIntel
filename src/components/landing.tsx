@@ -1,11 +1,12 @@
 "use client";
-import { ArrowRight, Check, FileText, LoaderCircle } from "lucide-react";
+import { ArrowRight, Check, FileText, FolderOpen, LoaderCircle } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { Progress } from "@/lib/ai/pipeline";
 import { basicBrief } from "@/lib/basic";
 import { ApiError, requestBrief } from "@/lib/client-api";
+import { sampleProject } from "@/lib/sample";
 import { SAMPLES } from "@/lib/samples";
 import { AnalyzeRequestSchema, MAX_REQUEST_CHARS, type Brief } from "@/lib/schema";
 import { addProject, useProjects } from "@/lib/store";
@@ -33,6 +34,7 @@ export function Landing() {
   const ready = projects !== null;
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
+  const [opening, setOpening] = useState(false);
   const [steps, setSteps] = useState<Progress[]>([]);
   const [error, setError] = useState<{ message: string; offerBasic: boolean } | null>(null);
   const abort = useRef<AbortController | null>(null);
@@ -46,6 +48,12 @@ export function Landing() {
     setError({ message: r.error.issues[0].message, offerBasic: false });
     box.current?.focus();
     return false;
+  };
+  const openSample = async () => {
+    const mine = projects?.find((b) => b.sample);
+    if (mine) return router.push(`/p/${mine.id}`);
+    setOpening(true);
+    try { open(await sampleProject()); } catch { setOpening(false); setError({ message: "The sample could not be opened. Please try again.", offerBasic: false }); }
   };
   const open = (b: Brief) => { addProject(b); router.push(`/p/${b.id}`); };
   async function run() {
@@ -80,8 +88,9 @@ export function Landing() {
               <div className="grid items-center gap-9 lg:grid-cols-[1fr_1.05fr] lg:gap-14">
                 <div>
                   <h1 className="text-[2.6rem] leading-[1.02] font-extrabold sm:text-6xl">Try the project before you build it</h1>
-                  <p className="mt-5 max-w-lg text-lg text-white/85">Paste your client’s message. ScopeIntel walks through everyday moments of the finished project, finds what nobody has decided, and gets the answers from your client.</p>
-                  <p className="mt-6 hidden max-w-lg text-white/85 lg:block">“Customers can order cakes online” is clear, until a customer cancels the night before.</p>
+                  <p className="mt-5 max-w-lg text-lg text-white/85">For freelancers and small teams who must price a project from a short message. ScopeIntel finds what nobody has decided, gets the answers from your client, and writes a brief you can price.</p>
+                  <div className="mt-7 flex flex-wrap items-center gap-x-4 gap-y-3"><button type="button" disabled={!ready || opening} onClick={() => void openSample()} className="btn border border-white/50 hover:bg-white/10"><FolderOpen size={18} aria-hidden="true" />{opening ? "Opening" : "Open a sample project"}</button></div>
+                  <p className="mt-2 text-sm text-white/80">Opens at once. A recorded real example, no typing needed.</p>
                 </div>
                 <div>
                   <form onSubmit={(e) => { e.preventDefault(); void run(); }} className="rounded-2xl bg-white p-4 text-ink shadow-2xl sm:p-5">

@@ -122,6 +122,53 @@ test("an edit during a slow first save still belongs to the same person", async 
   await expect.poll(async () => page.evaluate(async (x) => (await (await fetch("/api/projects")).json()).projects.find((p: { id: string }) => p.id === x)?.title, id)).toBe("Renamed during the save");
 });
 
+test("the sample opens without AI, says what is recorded, and reaches a brief", async ({ page }) => {
+  let ai = 0;
+  page.on("request", (r) => { if (/\/api\/(analyze|reply|check)$/.test(r.url())) ai++; });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Open a sample project" }).click();
+  const note = page.getByTestId("sample-note");
+  await expect(note).toContainText("not live AI");
+  await expect(note).toContainText("Our team wrote the client’s message.");
+  await expect(page.getByTestId("verdict")).toHaveAttribute("data-level", "blocked");
+  await note.getByRole("button", { name: "Skip to the client’s answers" }).click();
+  await expect(page.getByTestId("round")).toContainText("situations settled");
+  await expect(note).toContainText("message and answers");
+  await page.getByRole("button", { name: /Accept all/ }).click();
+  const change = page.getByTestId("proposal").filter({ hasText: "Changes something already settled" });
+  await expect(change.getByTestId("effects")).toContainText("is open again");
+  for (const card of [change, page.getByTestId("proposal").filter({ hasText: "New request" })]) await card.getByRole("button", { name: "Accept", exact: true }).click();
+  await tab(page, "Overview");
+  await expect(page.getByTestId("verdict")).toHaveAttribute("data-level", "assumed");
+  await tab(page, "Brief");
+  await expect(page.getByTestId("paper"), "a printed sample is labelled too").toContainText("Sample project. The AI results were recorded on");
+  await note.getByRole("button", { name: "Start the sample again" }).click();
+  await expect(page.getByTestId("verdict")).toHaveAttribute("data-level", "blocked");
+  await page.goto("/");
+  await page.getByRole("button", { name: "Open a sample project" }).click();
+  await expect(note).toBeVisible();
+  await page.goto("/projects");
+  await expect(page.getByText("Sample, recorded.")).toHaveCount(1);
+  expect(ai, "no AI call was made").toBe(0);
+});
+
+test("tips help on a first visit and stay closed", async ({ page }) => {
+  await open(page);
+  const tip = page.getByRole("complementary", { name: "Tip" });
+  await expect(tip).toContainText("Start here");
+  await tip.getByRole("button", { name: "Close this tip" }).click();
+  await expect(tip).toHaveCount(0);
+  await tab(page, "Scope");
+  await expect(tip).toContainText("exact words");
+  await tip.getByRole("button", { name: "Hide all tips" }).click();
+  await tab(page, "Brief");
+  await expect(page.getByTestId("paper")).toBeVisible();
+  await expect(tip).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByTestId("paper")).toBeVisible();
+  await expect(tip).toHaveCount(0);
+});
+
 test("a quote leads to its place in the message", async ({ page }) => {
   await open(page);
   await tab(page, "Scope");
