@@ -35,7 +35,7 @@ test("the whole loop: test, ask by link, client answers, test again, accept, bri
   await client.getByRole("button", { name: "Send answers" }).click();
   await expect(client.getByRole("alert").filter({ hasText: "at least one" })).toBeVisible();
   for (const f of await client.locator("form ol > li fieldset").all()) {
-    if (await f.getByRole("radio").count() > 1) await f.getByRole("radio").first().check(); else await f.getByRole("textbox").fill("Warm colours and big photos, like a cosy cafe");
+    if (await f.getByRole("radio").count() > 1) await f.getByRole("radio").first().check(); else await f.getByRole("textbox").fill(/pay/i.test(await f.innerText()) ? "Online, by UPI or card" : "Warm colours and big photos, like a cosy cafe");
   }
   for (const yes of await client.getByRole("radio", { name: "Yes, that is fine" }).all()) await yes.check();
   await client.getByLabel("Anything else, or anything that changed?").fill("The opening has moved to 20 March. And we also want a page for our baking classes.");
@@ -66,6 +66,23 @@ test("the whole loop: test, ask by link, client answers, test again, accept, bri
   expect(readFileSync(await file.path(), "utf8")).toContain("20 March");
 });
 
+test("an answer about something else does not settle the question", async ({ page, browser }) => {
+  await page.route("**/api/check", (r) => r.fulfill({ status: 503, contentType: "application/json", body: '{"error":{"code":"unavailable","message":"busy"}}' }));
+  await open(page);
+  const link = await makeLink(page);
+  const client = await stranger(browser);
+  await client.goto(link);
+  const pay = client.locator("form ol > li fieldset").filter({ hasText: /pay/i }).first();
+  await pay.getByRole("textbox").fill("Warm colours and big photos, like a cosy cafe");
+  await client.getByRole("button", { name: "Send answers" }).click();
+  await expect(client.getByText("Your answers are in")).toBeVisible();
+  await page.getByRole("button", { name: "Read the answers and test again" }).first().click();
+  const card = page.getByTestId("proposal").filter({ hasText: "Warm colours" });
+  await expect(card).toContainText("This does not say how people pay");
+  await expect(page.getByRole("button", { name: /Accept all/ })).toHaveCount(0);
+  await expect(card.getByRole("button", { name: "This does settle it" })).toBeVisible();
+});
+
 test("edits are kept after a reload, can be undone, and stay private", async ({ page, browser }) => {
   const id = await open(page);
   await tab(page, "Scope");
@@ -87,6 +104,22 @@ test("edits are kept after a reload, can be undone, and stay private", async ({ 
   const other = await stranger(browser);
   await other.goto(`/p/${id}`);
   await expect(other.getByRole("heading", { name: "This project is not here" })).toBeVisible();
+});
+
+test("an edit during a slow first save still belongs to the same person", async ({ page }) => {
+  // The first save sets the cookie that says who owns the project, so a second one must wait for its answer. Here every answer is slow.
+  await page.route("**/api/projects/*", async (r) => {
+    const q = r.request();
+    if (q.method() !== "PUT") return r.continue();
+    const res = await fetch(q.url(), { method: "PUT", headers: await q.allHeaders(), body: q.postData() });
+    const body = await res.text();
+    await new Promise((done) => setTimeout(done, 2500));
+    await r.fulfill({ status: res.status, headers: { "content-type": "application/json", ...(res.headers.get("set-cookie") ? { "set-cookie": res.headers.get("set-cookie")! } : {}) }, body });
+  });
+  const id = await open(page);
+  await page.waitForTimeout(1000);
+  await page.getByRole("textbox", { name: "Project title" }).fill("Renamed during the save");
+  await expect.poll(async () => page.evaluate(async (x) => (await (await fetch("/api/projects")).json()).projects.find((p: { id: string }) => p.id === x)?.title, id)).toBe("Renamed during the save");
 });
 
 test("a quote leads to its place in the message", async ({ page }) => {

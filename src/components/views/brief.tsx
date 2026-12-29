@@ -2,10 +2,9 @@
 import { ArrowRight, Download, Printer } from "lucide-react";
 import { openAssumptions } from "@/lib/assumptions";
 import { DECISION } from "@/lib/decisions";
-import { briefText } from "@/lib/output";
+import { briefParts, briefText } from "@/lib/output";
 import { openQuestions } from "@/lib/questions";
 import type { Brief, Evidence } from "@/lib/schema";
-import { overlaps } from "@/lib/text";
 import { replyLabel, useProject } from "../project";
 import { CopyButton } from "../ui";
 import { ViewTitle } from "./parts";
@@ -20,11 +19,7 @@ function download(b: Brief) {
 /** The document people keep. Every line is taken from checked data, so no AI writes here. */
 export function BriefView() {
   const { b } = useProject();
-  const decided = b.decisions.filter((d) => d.status === "confirmed");
-  // A date or budget is listed once, under the decisions.
-  const repeated = (r: Brief["requirements"][number]) => r.category === "constraint" && decided.some((d) => d.evidence && r.evidence && d.evidence.msg === r.evidence.msg && overlaps(d.evidence, r.evidence));
-  const wanted = b.requirements.filter((r) => r.status === "confirmed" && r.category !== "exclusion" && r.text.trim() && !repeated(r));
-  const notWanted = b.requirements.filter((r) => r.status === "confirmed" && r.category === "exclusion" && r.text.trim());
+  const { included, background, excluded: notWanted, decided } = briefParts(b);
   const agreed = b.checks.filter((c) => c.status === "settled");
   const changed = b.history.filter((h) => h.kind !== "answer");
   const assumed = openAssumptions(b), questions = openQuestions(b);
@@ -42,7 +37,8 @@ export function BriefView() {
           <p className="mt-4 border-l-4 border-ink pl-4"><b>{left ? `${left} ${left === 1 ? "point is" : "points are"} still to be confirmed.` : "Every point is settled."}</b>{b.replies.length > 0 && ` Includes ${b.replies.length} ${b.replies.length === 1 ? "reply" : "replies"} from the client.`}</p>
           <p className="mt-3 text-sm text-soft">“Included” and “decided” mean the client wrote it, unless marked “added by us”. This brief is a working document, not a contract.</p></header>
 
-        <Part title="What is included">{wanted.length ? <ul className="space-y-2.5">{wanted.map((r) => <Item key={r.id} e={r.evidence} mine={r.origin !== "client"}>{r.text}</Item>)}</ul> : <p>The client has not confirmed any feature yet.</p>}</Part>
+        <Part title="What is included">{included.length ? <ul className="space-y-2.5">{included.map((r) => <Item key={r.id} e={r.evidence} mine={r.origin !== "client"}>{r.text}</Item>)}</ul> : <p>The client has not confirmed any feature yet.</p>}</Part>
+        {background.length > 0 && <Part title="Limits and facts"><ul className="space-y-2.5">{background.map((r) => <Item key={r.id} e={r.evidence} mine={r.origin !== "client"}>{r.text}</Item>)}</ul></Part>}
         {agreed.length > 0 && <Part title="How it behaves"><dl className="divide-y divide-line">{agreed.map((c) => <div key={c.id} className="grid gap-x-5 py-2.5 sm:grid-cols-[1fr_auto_1fr]"><dt>{c.scene} <span className="text-soft">{c.question}</span></dt><ArrowRight size={17} className="mt-1 hidden text-muted sm:block" aria-hidden="true" /><dd className="font-semibold">{c.answer === c.evidence?.quote ? `“${c.answer}”` : c.answer}{c.by === "user" && <Mine />}</dd></div>)}</dl></Part>}
         {(decided.length > 0 || vague.length > 0) && <Part title="What is decided"><dl className="divide-y divide-line">{decided.map((d) => <div key={d.id} className="grid gap-x-5 py-2.5 sm:grid-cols-[11rem_1fr]"><dt className="text-soft">{DECISION[d.id].label}</dt><dd className="font-semibold first-letter:uppercase">{d.answer}{d.origin !== "client" && <Mine />}</dd></div>)}
           {vague.map((a) => <div key={a.id} className="grid gap-x-5 py-2.5 sm:grid-cols-[11rem_1fr]"><dt className="text-soft">“{a.phrase}” means</dt><dd className="font-semibold">{a.answer}{!a.answeredBy && <Mine />}</dd></div>)}</dl></Part>}

@@ -3,6 +3,7 @@ import { openAssumptions } from "./assumptions";
 import { readiness, settledCount } from "./readiness";
 import { kindLabel } from "./situations";
 import { DECISION } from "./decisions";
+import { overlaps } from "./text";
 import { firstQuestions, isAnswered, openQuestions } from "./questions";
 import type { Brief, Evidence, Origin, Requirement } from "./schema";
 
@@ -36,6 +37,22 @@ export function readBack(b: Brief): string {
   return parts.join("\n\n");
 }
 export const messageOf = (b: Brief) => b.message ?? readBack(b);
+
+/** What the brief lists where. Budgets, dates and facts about the client are never shown as things to build. */
+export function briefParts(b: Brief) {
+  const lines = b.requirements.filter((r) => r.status === "confirmed" && r.text.trim());
+  const decided = b.decisions.filter((d) => d.status === "confirmed");
+  const same = (r: Requirement) => decided.some((d) => d.evidence && r.evidence && d.evidence.msg === r.evidence.msg && overlaps(d.evidence, r.evidence));
+  const settled = (id: "budget" | "deadline", r: Requirement, words: RegExp) => decided.some((d) => d.id === id) && words.test(r.text);
+  const limit = (r: Requirement) => r.category === "constraint" || r.category === "stakeholder";
+  return {
+    included: lines.filter((r) => !limit(r) && r.category !== "exclusion"),
+    // A budget, a date or a person that is already listed as decided is not repeated.
+    background: lines.filter((r) => limit(r) && !same(r) && !settled("budget", r, /\bbudget\b/i) && !settled("deadline", r, /\b(?:ready|launch\w*|deadline|live)\b/i)),
+    excluded: lines.filter((r) => r.category === "exclusion"),
+    decided,
+  };
+}
 
 export const SECTION_IDS = ["requirements", "checks", "ambiguities", "decisions", "contradictions", "deliverables", "questions", "assumptions", "changes", "source"] as const;
 export type SectionId = (typeof SECTION_IDS)[number];

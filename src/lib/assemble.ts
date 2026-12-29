@@ -2,6 +2,7 @@
 import { findConflicts } from "./conflicts";
 import { usualAssumptions } from "./assumptions";
 import { DECISIONS, TECHNICAL, VAGUE_MATTERS, type DecisionId } from "./decisions";
+import { categorise } from "./fit";
 import { evidenceAt, runGate } from "./gate";
 import { findVague, questionFor, INSTRUCTION_LIKE } from "./lexicon";
 import { rankQuestions } from "./questions";
@@ -53,7 +54,7 @@ export function assembleBrief(source: string, reading: Reading, meta: { engine: 
     }
     const text = cap(clean(g.text));
     if (requirements.some((x) => x.text.toLowerCase() === text.toLowerCase() && x.evidence?.start === g.evidence?.start)) continue;
-    requirements.push({ id: newId("req"), text, category: r.category, status, evidence: g.evidence, note, origin: "client" });
+    requirements.push({ id: newId("req"), text, category: categorise(text, g.evidence?.quote ?? "", r.category), status, evidence: g.evidence, note, origin: "client" });
     if (check) caught.push({ check, claim: clean(r.text), result: status === "unclear" ? `Lowered to Unclear. ${note}` : note });
   }
 
@@ -100,6 +101,8 @@ export function assembleBrief(source: string, reading: Reading, meta: { engine: 
     // An AI often says a technical point is "mentioned" when the words are about something else.
     if (TECHNICAL.has(d.id) && r.state === "unclear" && !d.keywords.test(slice(source, sentenceAt(source, g.evidence)))) return base;
     if (touches(g.evidence, conflictSpans)) return { ...base, status: "unclear", evidence: g.evidence, note: "Two parts of the message disagree." };
+    // "An app" can be a phone app or a website, so it does not decide the platform while that question is open.
+    if (d.id === "platform" && r.state === "stated" && ambiguities.some((a) => /^(?:an? )?(?:mobile )?app$/i.test(a.phrase.trim()) && a.evidence && overlaps(a.evidence, g.evidence!))) return { ...base, status: "unclear", evidence: g.evidence, note: "“App” can mean a phone app or a website." };
     const lowered = g.status === "unclear" && (g.check !== "vague" || VAGUE_MATTERS.has(d.id));
     if (lowered || r.state === "unclear") {
       if (r.state === "stated") caught.push({ check: g.check ?? "vague", claim: `${d.label} is settled`, result: `Lowered to Unclear. ${g.note}` });

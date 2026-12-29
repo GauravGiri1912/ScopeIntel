@@ -73,6 +73,12 @@ export function decide(b: Pick<Brief, "source" | "replies">, c: Check, v: Told |
   return { ...c, note: doubt || c.note };
 }
 
+/** A tapped answer is certain. A typed one is judged like any other words, and counts by itself only when no judge was there. */
+export function judgedOver(direct: Told[], judge: Told[]): Told[] {
+  const kept = direct.filter((d) => d.tapped || !judge.some((v) => v.id === d.id));
+  return [...kept, ...judge.filter((v) => !kept.some((d) => d.id === v.id))];
+}
+
 /** Runs all verdicts and records the result, so every run can be compared with the one before. */
 export function applyRun(b: Brief, verdicts: Told[], trigger: string, id: string): Brief {
   const checks = b.checks.map((c) => decide(b, c, verdicts.find((v) => v.id === c.id)));

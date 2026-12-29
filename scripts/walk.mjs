@@ -28,7 +28,7 @@ const phone = await browser.newContext({ ...devices["Pixel 7"] }); const c = awa
 await c.goto(link); await c.waitForTimeout(600); await shot("08-phone", c);
 for (const f of await c.locator("form ol > li fieldset").all()) {
   const radios = f.getByRole("radio");
-  if (await radios.count() > 1) await radios.first().check(); else await f.getByRole("textbox").fill("Warm colours and big photos, like a cosy cafe");
+  if (await radios.count() > 1) await radios.first().check(); else await f.getByRole("textbox").fill(/pay/i.test(await f.innerText()) ? "Online, by UPI or card" : "Warm colours and big photos, like a cosy cafe");
 }
 for (const b of await c.getByRole("radio", { name: "Yes, that is fine" }).all()) await b.check();
 await c.getByLabel("Anything else, or anything that changed?").fill("The opening has moved to 20 March. And we also want a page for our baking classes.");

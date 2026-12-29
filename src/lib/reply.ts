@@ -6,6 +6,7 @@ import { newId } from "./assemble";
 import { openAssumptions } from "./assumptions";
 import { facts, findConflicts } from "./conflicts";
 import { DECISION, VAGUE_MATTERS, type DecisionId } from "./decisions";
+import { categorise, offTopic, topicOf } from "./fit";
 import { evidenceAt, runGate } from "./gate";
 import { findHedge, findVague, INSTRUCTION_LIKE, isNegative } from "./lexicon";
 import { messageOf } from "./output";
@@ -168,6 +169,9 @@ function whyOpen(b: Brief, t: Target, quote: string, reply: string, kind: "answe
   return "";
 }
 
+/** One of the short answers we suggested, also when it was typed or pasted. */
+const offered = (b: Brief, t: Target, words: string) => b.questions.some((q) => q.related.id === t.id && q.options.some((o) => bare(o).toLowerCase() === bare(words).toLowerCase()));
+
 const ADDS = /\b(?:also|as well|too|another|additional(?:ly)?|in addition|plus|one more|bhi)\b/i;
 const TAKES_AWAY = /\b(?:instead|no longer|not|remove|drop|replace\w*|rather than|moved|changed|cancel\w*|only)\b|n[’']t\b/i;
 export function checkReply(b: Brief, text: string, reading: Reading, points: Points, engine: Reply["engine"], link?: { sent: string; share: string }): Reply {
@@ -203,6 +207,9 @@ export function checkReply(b: Brief, text: string, reading: Reading, points: Poi
     let note = whyOpen(b, point.target, words, text, "answer");
     if (!note && refuses) note = "These words say no, so this is not agreement.";
     if (!note && !a.settles) note = "The client mentions this without settling it.";
+    // A tapped answer was one of ours. Anything else has to be about the question before it can settle it.
+    const about = point.target.kind === "decision" ? (point.target.id as DecisionId) : point.target.kind === "ambiguity" ? topicOf(b.ambiguities.find((x) => x.id === point.target.id)?.phrase ?? "") : null;
+    if (!note && about && !a.tapped && !agrees && !onlyAgrees(words) && !offered(b, point.target, words)) note = offTopic(about, words);
     let side = a.side;
     if (point.target.kind === "contradiction") {
       const c = b.contradictions.find((x) => x.id === point.target.id)!;
@@ -234,7 +241,7 @@ export function checkReply(b: Brief, text: string, reading: Reading, points: Poi
     if (tested.some((s) => overlaps(s, g.evidence!))) continue;
     if (cards.some((c) => c.kind !== "new" && !c.agrees && (inside(g.evidence!, c.evidence) || inside(c.evidence, g.evidence!)))) continue;
     if (b.requirements.some((r) => r.text.toLowerCase() === cap(clean(g.text)).toLowerCase())) continue;
-    cards.push(card({ kind: "new", targets: [], evidence: at(g.evidence), firm: g.status === "confirmed", note: g.note, text: cap(clean(g.text)), category: n.category }));
+    cards.push(card({ kind: "new", targets: [], evidence: at(g.evidence), firm: g.status === "confirmed", note: g.note, text: cap(clean(g.text)), category: categorise(clean(g.text), g.evidence.quote, n.category) }));
   }
 
   // A point that is clearly answered needs no second card saying it was only mentioned.

@@ -4,7 +4,7 @@ import { newId } from "./assemble";
 import { requestReply, requestVerdicts, type LinkStatus } from "./client-api";
 import { basicReading, checkReply, directVerdicts, linkReading, mergeExtra, replyPoints, replyRequest, type Reading } from "./reply";
 import type { Brief, CheckRequest, Reply } from "./schema";
-import { applyRun, type Told } from "./situations";
+import { applyRun, judgedOver, type Told } from "./situations";
 
 export interface Round { apply: (b: Brief) => Brief; reply: Reply; judged: boolean; read: boolean }
 
@@ -18,7 +18,7 @@ async function rerun(b: Brief, reply: Reply, direct: Told[], signal?: AbortSigna
   if (!b.checks.length) return { verdicts: direct, judged: false };
   try {
     const judge = await requestVerdicts(asked(b, [...b.replies, reply]), signal);
-    return { verdicts: [...direct, ...judge.filter((v) => !direct.some((d) => d.id === v.id))], judged: true };
+    return { verdicts: judgedOver(direct, judge), judged: true };
   } catch (e) {
     if (signal?.aborted) throw e;
     return { verdicts: direct, judged: false };
