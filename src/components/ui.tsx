@@ -1,5 +1,5 @@
 "use client";
-import { ArrowRight, Check, CircleDashed, Copy, HelpCircle, Plus, Trash2, TriangleAlert, type LucideIcon } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, CircleDashed, Copy, HelpCircle, Plus, Trash2, TriangleAlert, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { copyText } from "@/lib/client-api";
@@ -88,12 +88,27 @@ export const AddButton = ({ onClick, children }: { onClick: () => void; children
 );
 export const Next = ({ href, children }: { href: string; children: React.ReactNode }) => <a href={href} className="inline-flex min-h-9 items-center gap-1.5 font-semibold underline decoration-line-2 underline-offset-4 hover:decoration-ink">{children}<ArrowRight size={16} aria-hidden="true" /></a>;
 
-export function Section({ id, title, intro, action, children }: { id: string; title: string; intro?: string; action?: React.ReactNode; children: React.ReactNode }) {
+export function Section({ id, title, intro, action, fold, children }: { id: string; title: string; intro?: string; action?: React.ReactNode; /** Closed at first, for things that can wait. */ fold?: boolean; children: React.ReactNode }) {
+  if (fold) return (
+    <details id={id} className="card group px-4 sm:px-6"><summary className="flex min-h-15 list-none items-center justify-between gap-3 py-3 [&::-webkit-details-marker]:hidden"><span><h2 className="text-xl font-bold">{title}</h2>{intro && <span className="mt-0.5 block text-[0.9375rem] text-soft">{intro}</span>}</span><ChevronDown size={22} aria-hidden="true" className="shrink-0 text-soft transition-transform group-open:rotate-180" /></summary>
+      <div className="pb-5">{action && <div className="-mt-2 mb-1 flex justify-end">{action}</div>}{children}</div></details>
+  );
   return (
     <section id={id} aria-labelledby={`${id}-title`} className="card px-4 py-5 sm:px-6">
       <div className="mb-3 flex items-start justify-between gap-3"><div className="max-w-2xl"><h2 id={`${id}-title`} className="text-xl font-bold">{title}</h2>{intro && <p className="mt-1 text-[0.9375rem] text-soft">{intro}</p>}</div>{action && <div className="shrink-0">{action}</div>}</div>
       {children}
     </section>
+  );
+}
+/** Asks before something that cannot be taken back. The safe button has the focus. */
+export function Confirm({ title, text, yes, onYes, onClose }: { title: string; text: string; yes: string; onYes: () => void; onClose: () => void }) {
+  const box = useRef<HTMLDialogElement>(null);
+  useEffect(() => { const d = box.current; if (d && !d.open) d.showModal(); }, []);
+  return (
+    <dialog ref={box} onClose={onClose} aria-labelledby="confirm-title" aria-describedby="confirm-text" onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close(); }} className="rise m-auto w-[min(28rem,calc(100vw-2rem))] rounded-card bg-white p-0 text-ink shadow-2xl backdrop:bg-ink/60">
+      <div className="p-6"><h2 id="confirm-title" className="text-2xl font-extrabold break-words">{title}</h2><p id="confirm-text" className="mt-2 text-soft">{text}</p>
+        <div className="mt-6 flex flex-wrap justify-end gap-2"><button type="button" autoFocus className="btn-line" onClick={() => box.current?.close()}>Keep it</button><button type="button" className="btn bg-stop text-white hover:bg-[#8f0f3b]" onClick={() => { box.current?.close(); onYes(); }}>{yes}</button></div></div>
+    </dialog>
   );
 }
 export const Notice = ({ tone = "stop", children, role }: { tone?: "stop" | "ask" | "good"; children: React.ReactNode; role?: "alert" | "status" }) => (

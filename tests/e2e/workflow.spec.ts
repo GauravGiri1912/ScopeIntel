@@ -99,6 +99,7 @@ test("edits are kept after a reload, can be undone, and stay private", async ({ 
   // Without this browser's own copy, the project must come back from the database.
   await page.evaluate(() => localStorage.clear());
   await page.reload();
+  await page.locator("#decisions summary").filter({ hasText: /settled$/ }).click();
   await expect(budget.getByRole("textbox").first()).toHaveValue("₹60,000 at most");
 
   const other = await stranger(browser);
@@ -140,7 +141,10 @@ test("the sample opens without AI, says what is recorded, and reaches a brief", 
   for (const card of [change, page.getByTestId("proposal").filter({ hasText: "New request" })]) await card.getByRole("button", { name: "Accept", exact: true }).click();
   await tab(page, "Overview");
   await expect(page.getByTestId("verdict")).toHaveAttribute("data-level", "assumed");
-  await tab(page, "Brief");
+  await expect(page.locator("#before-after")).toContainText(/You accepted \d+ answers, 1 change and 1 new request/);
+  await page.getByRole("link", { name: "Conditions for your offer" }).click();
+  await expect(page.getByTestId("offer-text"), "a link opens the closed part it points at").toBeVisible();
+  await expect(page.getByTestId("offer-text")).toContainText("not decided yet");
   await expect(page.getByTestId("paper"), "a printed sample is labelled too").toContainText("Sample project. The AI results were recorded on");
   await note.getByRole("button", { name: "Start the sample again" }).click();
   await expect(page.getByTestId("verdict")).toHaveAttribute("data-level", "blocked");
@@ -149,6 +153,12 @@ test("the sample opens without AI, says what is recorded, and reaches a brief", 
   await expect(note).toBeVisible();
   await page.goto("/projects");
   await expect(page.getByText("Sample, recorded.")).toHaveCount(1);
+  await page.getByRole("button", { name: /^Remove project/ }).click();
+  await page.keyboard.press("Escape");
+  await expect(page.getByText("Sample, recorded."), "Escape deletes nothing").toHaveCount(1);
+  await page.getByRole("button", { name: /^Remove project/ }).click();
+  await page.getByRole("button", { name: "Delete the project" }).click();
+  await expect(page.getByRole("heading", { name: "No projects yet" })).toBeVisible();
   expect(ai, "no AI call was made").toBe(0);
 });
 
@@ -198,8 +208,14 @@ test("the user decides what is asked, and the client sees only that", async ({ p
   const html = await client.content();
   expect(html, "private parts of the project never reach the client").not.toMatch(/If nobody asks|Not safe to price|We'll send the photos/);
 
-  page.on("dialog", (d) => d.accept());
-  await page.getByRole("button", { name: /^Close the link/ }).click();
+  // On a phone there is nothing to scan with, so the code is only on larger screens.
+  await expect(page.getByRole("img", { name: "QR code of the client link" })).toHaveCount(page.viewportSize()!.width > 640 ? 1 : 0);
+  const close = page.getByRole("button", { name: "Close the link and change the questions" });
+  await close.click();
+  await page.getByRole("dialog").getByRole("button", { name: "Keep it" }).click();
+  await expect(page.getByTestId("open-link")).toBeVisible();
+  await close.click();
+  await page.getByRole("dialog").getByRole("button", { name: "Close the link" }).click();
   await expect(page.getByRole("button", { name: "Make the client link" })).toBeVisible();
   await client.reload();
   await expect(client.getByRole("heading", { name: "This link is no longer open" })).toBeVisible();
@@ -251,7 +267,7 @@ async function sound(page: Page, name: string) {
   expect.soft(violations.map((v) => `${v.id}: ${v.nodes.slice(0, 3).map((n) => n.target).join(" | ")}`), name).toEqual([]);
 }
 test("public pages have no accessibility errors or sideways scrolling", async ({ page }) => {
-  for (const path of ["/", "/about", "/projects", "/c/this-link-does-not-exist-at-all"]) { await page.goto(path); await sound(page, path); }
+  for (const path of ["/", "/about", "/projects", "/no-such-page", "/c/this-link-does-not-exist-at-all"]) { await page.goto(path); await sound(page, path); }
 });
 test("project and client pages have no accessibility errors or sideways scrolling", async ({ page }) => {
   await open(page);

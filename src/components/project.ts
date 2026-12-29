@@ -28,4 +28,10 @@ const parse = (hash: string): { view: View; target: string } => {
 const subscribe = (l: () => void) => { window.addEventListener("hashchange", l); return () => window.removeEventListener("hashchange", l); };
 export const useHash = () => parse(useSyncExternalStore(subscribe, () => location.hash, () => ""));
 export const go = (view: View, target = "") => { location.hash = target ? `${view}/${target}` : view; };
+/** Opens the closed parts around a line, so a link never leads to something hidden. */
+export function reveal(id: string): HTMLElement | null {
+  const el = document.getElementById(id);
+  for (let d: Element | null | undefined = el?.closest("details"); d; d = d.parentElement?.closest("details")) (d as HTMLDetailsElement).open = true;
+  return el;
+}
 export const replyLabel = (b: Brief, id: string) => { const i = b.replies.findIndex((r) => r.id === id); return i < 0 ? "First message" : `Reply ${i + 1}`; };

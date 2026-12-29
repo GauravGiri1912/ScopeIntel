@@ -16,7 +16,7 @@ export function stepsOf(b: Brief): { label: string; view: View; done: boolean }[
     { label: "Test the message", view: "overview", done: true },
     { label: "Ask your client", view: "client", done: asked },
     { label: "Review the answers", view: "client", done: reviewed },
-    { label: "Price it", view: "brief", done: reviewed && readiness(b).level !== "blocked" },
+    { label: "Ready to price", view: "brief", done: reviewed && readiness(b).level !== "blocked" },
   ];
 }
 export function Steps() {

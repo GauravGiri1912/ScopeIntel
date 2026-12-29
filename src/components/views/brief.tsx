@@ -2,12 +2,13 @@
 import { ArrowRight, Download, Printer } from "lucide-react";
 import { openAssumptions } from "@/lib/assumptions";
 import { DECISION } from "@/lib/decisions";
-import { briefParts, briefText } from "@/lib/output";
+import { briefParts, briefText, offerConditions } from "@/lib/output";
 import { openQuestions } from "@/lib/questions";
+import { readiness } from "@/lib/readiness";
 import { recordedOn } from "@/lib/sample";
 import type { Brief, Evidence } from "@/lib/schema";
 import { replyLabel, useProject } from "../project";
-import { CopyButton } from "../ui";
+import { CopyButton, Section } from "../ui";
 import { ViewTitle } from "./parts";
 
 const day = (s: string) => new Date(s).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" });
@@ -33,6 +34,7 @@ export function BriefView() {
     <>
       <ViewTitle title="Brief" intro="Written from checked points only. Change it on the other pages and it follows.">
         <div className="flex flex-wrap gap-2"><button type="button" className="btn-main" onClick={() => window.print()}><Printer size={18} aria-hidden="true" />Print or save as PDF</button><button type="button" className="btn-line" onClick={() => download(b)}><Download size={18} aria-hidden="true" />Text file</button><CopyButton className="btn-line" what="complete brief" text={() => briefText(b)} /></div></ViewTitle>
+      <Offer />
       <article data-testid="paper" className="paper card mx-auto max-w-3xl space-y-9 px-5 py-8 shadow-(--shadow-lift) sm:px-12 sm:py-12">
         <header><p className="text-[0.9375rem] text-soft">Project brief, {day(b.updatedAt)}{b.from.trim() && `, prepared by ${b.from.trim()}`}</p>{b.sample && <p className="mt-1.5 font-semibold">Sample project. The AI results were recorded on {recordedOn(b)}, and our team wrote the client’s words.</p>}<h2 className="mt-1.5 text-3xl font-extrabold sm:text-4xl">{b.title || "Untitled project"}</h2>
           <p className="mt-4 border-l-4 border-ink pl-4"><b>{left ? `${left} ${left === 1 ? "point is" : "points are"} still to be confirmed.` : "Every point is settled."}</b>{b.replies.length > 0 && ` Includes ${b.replies.length} ${b.replies.length === 1 ? "reply" : "replies"} from the client.`}</p>
@@ -53,6 +55,18 @@ export function BriefView() {
         <Part title="The client’s own words"><p className="text-sm font-semibold text-soft">First message, {day(b.createdAt)}</p><p className="mt-1 break-words whitespace-pre-wrap">{b.source}</p>{b.replies.map((r) => <div key={r.id} className="mt-4"><p className="text-sm font-semibold text-soft">{replyLabel(b, r.id)}, {day(r.at)}</p><p className="mt-1 break-words whitespace-pre-wrap">{r.text}</p></div>)}</Part>
       </article>
     </>
+  );
+}
+/** Text for the offer itself. It is for the user, so it is not part of the printed brief. */
+function Offer() {
+  const { b } = useProject();
+  const text = offerConditions(b);
+  if (!text) return null;
+  const n = readiness(b).blockers.length;
+  return (
+    <div className="no-print mx-auto mb-6 max-w-3xl"><Section id="offer" fold title="Conditions for your offer" intro="Paste them under your price, so an open point never becomes free work." action={<CopyButton className="btn-main" label="Copy conditions" what="conditions for your offer" text={() => text} />}>
+      {n > 0 && <p className="mb-3 rounded-xl bg-stop-soft px-4 py-3">{n === 1 ? "1 point still blocks" : `${n} points still block`} a price. Conditions do not replace {n === 1 ? "that answer" : "those answers"}.</p>}
+      <p data-testid="offer-text" className="rounded-xl bg-canvas px-4 py-3 break-words whitespace-pre-wrap">{text}</p></Section></div>
   );
 }
 const Part = ({ title, children }: { title: string; children: React.ReactNode }) => <section><h3 className="mb-3 border-b-2 border-ink pb-1.5 text-xl font-bold">{title}</h3>{children}</section>;

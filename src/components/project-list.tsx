@@ -7,7 +7,7 @@ import { readiness } from "@/lib/readiness";
 import type { Brief } from "@/lib/schema";
 import { removeProject, useProjects, useSaveState } from "@/lib/store";
 import { Header } from "./landing";
-import { RemoveButton } from "./ui";
+import { Confirm, RemoveButton } from "./ui";
 
 const LEVEL = { blocked: "bg-stop", assumed: "bg-ask", ready: "bg-good" } as const;
 const day = (s: string) => new Date(s).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
@@ -39,6 +39,7 @@ export function ProjectList() {
 }
 
 function Row({ b, answered }: { b: Brief; answered: boolean }) {
+  const [asking, setAsking] = useState(false);
   const r = readiness(b);
   const settled = b.checks.filter((c) => c.status === "settled").length;
   const review = b.replies.at(-1)?.proposals.filter((p) => p.state === "open").length ?? 0;
@@ -50,7 +51,7 @@ function Row({ b, answered }: { b: Brief; answered: boolean }) {
         <p><span className="font-semibold">{r.title}</span><span className="block text-sm text-muted">{r.blockers.length ? `${r.blockers.length} blocking` : `${r.risks.length} open`}, {settled} of {b.checks.length} situations settled</span></p>
         <p>{answered ? <span className="tag bg-marker">Your client answered</span> : b.share ? <span className="tag bg-ask-soft text-ask">Waiting for your client</span> : review ? <span className="tag bg-marker">{review} to review</span> : <span className="text-sm text-muted">{b.replies.length ? `${b.replies.length} ${b.replies.length === 1 ? "round" : "rounds"} with the client` : "Not sent yet"}</span>}</p>
       </div>
-      <div className="relative flex items-center"><RemoveButton what={`project ${b.title}`} onClick={() => { if (window.confirm(`Delete “${b.title}”? Its client link stops working too. This cannot be undone.`)) removeProject(b.id); }} /><ArrowRight size={18} className="text-muted" aria-hidden="true" /></div>
+      <div className="relative flex items-center"><RemoveButton what={`project ${b.title}`} onClick={() => setAsking(true)} />{asking && <Confirm title={`Delete “${b.title || "Untitled project"}”?`} text="Its client link stops working too. This cannot be undone." yes="Delete the project" onYes={() => removeProject(b.id)} onClose={() => setAsking(false)} />}<ArrowRight size={18} className="text-muted" aria-hidden="true" /></div>
     </li>
   );
 }

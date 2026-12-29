@@ -3,7 +3,7 @@ import { Check, Plus } from "lucide-react";
 import { newId } from "@/lib/assemble";
 import { CATEGORY_LABEL, PRIORITY_LABEL, sectionText } from "@/lib/output";
 import type { Brief, Deliverable, Requirement } from "@/lib/schema";
-import { go, useHash, useProject } from "../project";
+import { go, reveal, useHash, useProject } from "../project";
 import { SourcePane } from "../source-pane";
 import { AddButton, CopyButton, Editable, RemoveButton, Section, Select, StatusMark, type Mark } from "../ui";
 import { Answer, OriginTag, Proof, ViewTitle } from "./parts";
@@ -13,7 +13,7 @@ export function ScopeView() {
   const { target } = useHash();
   const pick = (id: string) => {
     if (b.checks.some((c) => c.id === id) || id.startsWith("dec-")) return go("checks", id);
-    if (target === id) { const el = document.getElementById(id); el?.scrollIntoView({ block: "center" }); el?.animate?.([{ backgroundColor: "#fff4bd" }, { backgroundColor: "transparent" }], 1500); } else go("scope", id);
+    if (target === id) { const el = reveal(id); el?.scrollIntoView({ block: "center" }); el?.animate?.([{ backgroundColor: "#fff4bd" }, { backgroundColor: "transparent" }], 1500); } else go("scope", id);
   };
   const confirmed = b.requirements.filter((r) => r.status === "confirmed"), unclear = b.requirements.filter((r) => r.status === "unclear");
   const copy = (id: Parameters<typeof sectionText>[1], what: string) => <CopyButton what={what} text={() => sectionText(b, id)} />;
@@ -21,7 +21,7 @@ export function ScopeView() {
     <>
       <ViewTitle title="Scope" intro="Everything here comes from the client’s words. Click a yellow quote to see it in the message. You can edit every line." />
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_23rem] xl:items-start">
-        <div className="max-h-[60vh] xl:sticky xl:top-6 xl:order-2 xl:max-h-[calc(100dvh-3rem)] [&>section]:max-h-[inherit]"><SourcePane onPick={pick} /></div>
+        <div className="max-h-[45vh] xl:sticky xl:top-6 xl:order-2 xl:max-h-[calc(100dvh-3rem)] [&>section]:max-h-[inherit]"><SourcePane onPick={pick} /></div>
         <div className="min-w-0 space-y-6">
           {b.contradictions.length > 0 && <Section id="contradictions" title="The message disagrees with itself" intro="Your client gets this as a question. If you already know the answer, write it here." action={copy("contradictions", "contradictions")}>
             <ul className="divide-y divide-line">{b.contradictions.map((c) => (
@@ -31,8 +31,8 @@ export function ScopeView() {
                   <Answer label={`Answer for: ${c.summary}`} placeholder="Which one is right?" value={c.resolution} onChange={(resolution) => change((x) => ({ ...x, contradictions: x.contradictions.map((y) => (y.id === c.id ? { ...y, resolution, resolvedBy: null } : y)) }))} /></div></li>))}</ul></Section>}
 
           <Section id="requirements" title="What the client asked for" intro="Confirmed means the client wrote it and our code found the exact words." action={copy("requirements", "requirements")}>
-            <Group mark="confirmed" title="Confirmed" n={confirmed.length} empty="Nothing in this message is firm and clear enough to confirm.">{confirmed.map((r) => <RequirementRow key={r.id} r={r} />)}</Group>
             {unclear.length > 0 && <Group mark="unclear" title="Unclear" n={unclear.length}>{unclear.map((r) => <RequirementRow key={r.id} r={r} />)}</Group>}
+            <Group mark="confirmed" title="Confirmed" n={confirmed.length} empty="Nothing in this message is firm and clear enough to confirm.">{confirmed.map((r) => <RequirementRow key={r.id} r={r} />)}</Group>
             <AddButton onClick={() => change((x) => ({ ...x, requirements: [...x.requirements, { id: newId("req"), text: "", category: "functional", status: "confirmed", evidence: null, note: "", origin: "user" }] }))}>Add a requirement</AddButton>
           </Section>
 
@@ -86,7 +86,7 @@ function Deliverables() {
   const { b, change } = useProject();
   const add = (text: string, from?: string) => change((x) => ({ ...x, suggestions: x.suggestions.filter((y) => y.id !== from), deliverables: [...x.deliverables, { id: newId("del"), text, category: "build", priority: from ? "low" : "medium", basis: "user", evidence: null, done: false, flag: "" }] }));
   return (
-    <Section id="deliverables" title="What you hand over" action={<CopyButton what="deliverables" text={() => sectionText(b, "deliverables")} />}>
+    <Section id="deliverables" fold title="What you hand over" intro={`${b.deliverables.length} on the list${b.suggestions.length ? `, ${b.suggestions.length} ideas` : ""}`} action={<CopyButton what="deliverables" text={() => sectionText(b, "deliverables")} />}>
       {(["requested", "user", "suggested"] as const).map((basis) => {
         const items = b.deliverables.filter((d) => d.basis === basis);
         if (!items.length && basis !== "requested") return null;
@@ -118,7 +118,7 @@ const CHECK_LABEL = { found: "Quote not found", added: "Something was added", va
 function GateLog({ b }: { b: Brief }) {
   if (!b.caught.length && !b.unused.length) return null;
   return (
-    <Section id="log" title="What our code refused or left over">
+    <Section id="log" fold title="What our code refused or left over" intro="Nothing the client wrote disappears silently.">
       {b.caught.length > 0 && <details><summary className="min-h-11 content-center font-semibold">{b.caught.length} of the AI’s claims were changed or rejected</summary><ul className="mb-3 space-y-2 rounded-xl bg-canvas px-4 py-3 text-[0.9375rem]">{b.caught.map((c, i) => <li key={i}><b className="font-semibold">{CHECK_LABEL[c.check]}:</b> {c.claim} <span className="text-soft">{c.result}</span></li>)}</ul></details>}
       {b.unused.length > 0 && <details><summary className="min-h-11 content-center font-semibold">{b.unused.length === 1 ? "1 sentence is" : `${b.unused.length} sentences are`} not used anywhere</summary><ul className="space-y-1.5 rounded-xl bg-canvas px-4 py-3">{b.unused.map((u) => <li key={u.start}><Proof e={u} /></li>)}</ul></details>}
     </Section>

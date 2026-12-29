@@ -1,4 +1,5 @@
 "use client";
+import { encode } from "uqr";
 import { Check, ExternalLink, Link2, Plus } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { newId } from "@/lib/assemble";
@@ -13,7 +14,7 @@ import type { Brief, Check as Situation, Proposal, Question } from "@/lib/schema
 import { runDiff } from "@/lib/situations";
 import { saveNow, useSaveState } from "@/lib/store";
 import { replyLabel, useProject } from "../project";
-import { AddButton, CopyButton, Editable, Notice, RemoveButton, Section, StatusMark, Switch } from "../ui";
+import { AddButton, Confirm, CopyButton, Editable, Notice, RemoveButton, Section, StatusMark, Switch } from "../ui";
 import { Changes, Effects } from "./overview";
 import { OriginTag, Proof, ViewTitle } from "./parts";
 
@@ -123,22 +124,30 @@ function OpenLink() {
   const { b, act, link } = useProject();
   const share = b.share!;
   const [error, setError] = useState("");
+  const [asking, setAsking] = useState(false);
   const url = `${location.origin}/c/${share.token}`;
   const close = async () => {
-    if (!window.confirm("Close this link? Your client can no longer answer it. You can make a new one after that.")) return;
     try { await closeLink(b.id, share.id); act("Link closed", (x) => ({ ...x, share: null })); } catch (e) { setError(e instanceof ApiError ? e.message : "The link could not be closed. Please try again."); }
   };
   return (
     <section aria-labelledby="link-title" data-testid="open-link" className="rounded-card bg-ink p-5 text-white on-dark sm:p-7">
       <h2 id="link-title" className="text-2xl font-extrabold">{link.answered ? "Your client answered" : link.expired ? "This link has expired" : "Send this link to your client"}</h2>
       <p className="mt-1.5 text-white/85">{link.answered ? "Read the answers and run the same test again." : link.expired ? "Close it and make a new one." : `${share.items.length} ${share.items.length === 1 ? "point" : "points"} to answer. Works on a phone, without an account. This page looks for answers by itself.`}</p>
+      {asking && <Confirm title="Close this link?" text="Your client can no longer answer it. You can make a new one after that." yes="Close the link" onYes={() => void close()} onClose={() => setAsking(false)} />}
       {link.answered ? <button type="button" className="btn-mark mt-5" onClick={link.bring} disabled={link.busy}>{link.busy ? "Reading and testing" : "Read the answers and test again"}</button>
-        : <div className="mt-5 flex flex-wrap gap-2"><input readOnly value={url} aria-label="Client link" onFocus={(e) => e.target.select()} className="min-h-11 min-w-0 flex-1 basis-72 rounded-ctl bg-white px-3.5 font-medium text-ink" /><CopyButton className="btn-mark" label="Copy link" what="client link" text={() => url} /><a href={url} target="_blank" rel="noreferrer" className="btn border border-white/40 hover:bg-white/10">See what they see<ExternalLink size={17} aria-hidden="true" /></a></div>}
+        : <div className="mt-5 flex flex-wrap items-start gap-x-6 gap-y-4"><div className="min-w-0 flex-1 basis-72"><div className="flex flex-wrap gap-2"><input readOnly value={url} aria-label="Client link" onFocus={(e) => e.target.select()} className="min-h-11 min-w-0 flex-1 basis-72 rounded-ctl bg-white px-3.5 font-medium text-ink" /><CopyButton className="btn-mark" label="Copy link" what="client link" text={() => url} /><a href={url} target="_blank" rel="noreferrer" className="btn border border-white/40 hover:bg-white/10">Answer as the client<ExternalLink size={17} aria-hidden="true" /></a></div><p className="mt-3 text-sm text-white/80">Trying it yourself? You can look without sending. The first answers sent are the ones that count.</p></div>
+          {!link.expired && <figure className="flex items-center gap-3 max-sm:hidden"><Qr text={url} /><figcaption className="w-24 text-sm text-white/85">Scan it to open the page on a phone</figcaption></figure>}</div>}
       {error && <p role="alert" className="mt-3 font-semibold text-marker">{error}</p>}
       <details className="mt-4 text-[0.9375rem]"><summary className="min-h-9 content-center font-semibold">What the page asks</summary><p className="mt-1 whitespace-pre-wrap text-white/85">{share.sent}</p></details>
-      {!link.answered && <button type="button" className="mt-2 min-h-11 font-semibold text-white/85 underline underline-offset-4 hover:text-white" onClick={close}>Close the link and change the questions</button>}
+      {!link.answered && <button type="button" className="mt-2 min-h-11 font-semibold text-white/85 underline underline-offset-4 hover:text-white" onClick={() => setAsking(true)}>Close the link and change the questions</button>}
     </section>
   );
+}
+
+function Qr({ text }: { text: string }) {
+  const { data, size } = useMemo(() => encode(text, { border: 2 }), [text]);
+  const path = data.flatMap((row, y) => row.map((on, x) => (on ? `M${x} ${y}h1v1h-1z` : ""))).join("");
+  return <svg role="img" aria-label="QR code of the client link" viewBox={`0 0 ${size} ${size}`} shapeRendering="crispEdges" className="size-32 rounded-lg bg-white"><path d={path} fill="#2b1436" /></svg>;
 }
 
 /* ---------- A reply from email or chat ---------- */
@@ -187,16 +196,21 @@ function Round() {
   const diff = at > 0 ? runDiff(b, at) : null;
   const cards = last.proposals.filter((p) => p.state === "open"), done = last.proposals.filter((p) => p.state !== "open");
   const clear = cards.filter((p) => p.firm && p.kind === "answer");
+  // What needs thought comes first: changes, then new requests, then half answers.
+  const rank = (p: Proposal) => (p.kind === "change" ? 0 : p.kind === "new" ? 1 : 2);
+  const think = cards.filter((p) => !clear.includes(p)).sort((x, y) => rank(x) - rank(y));
   const settled = b.runs[at]?.results.filter((r) => r.status === "settled").length ?? 0;
   return (
     <section id="round" aria-labelledby="round-title" data-testid="round" className="card overflow-hidden">
       <div className="bg-good-soft px-4 py-5 sm:px-6"><h2 id="round-title" className="text-2xl font-extrabold">{replyLabel(b, last.id)}{diff && b.runs[at].results.length > 0 && `: ${settled} of ${b.runs[at].results.length} situations settled`}</h2>
         {diff && (diff.settled.length + diff.reopened.length + diff.changed.length > 0 ? <div className="mt-3 grid gap-x-8 gap-y-3 md:grid-cols-2"><Moved title="Settled now" kind="confirmed" list={diff.settled} /><Moved title="Open again" kind="unclear" list={diff.reopened} /><Moved title="Different answer now" kind="confirmed" list={diff.changed} /></div> : <p className="mt-1 text-soft">No situation changed.</p>)}</div>
       <div className="px-4 py-4 sm:px-6">
-        <div className="flex flex-wrap items-center justify-between gap-3"><h3 className="text-lg font-bold">{cards.length ? `${cards.length} ${cards.length === 1 ? "point" : "points"} for you to review` : last.proposals.length ? "Everything is reviewed" : "Nothing could be matched to a point"}{last.engine === "basic" && !last.share && <span className="tag ml-2 bg-ask-soft">No AI used</span>}</h3>
-          {clear.length > 1 && <button type="button" className="btn-main" onClick={() => act(`Accepted ${clear.length} answers`, (x) => clear.reduce((y, p) => accept(p.id)(y), x))}><Check size={18} aria-hidden="true" />Accept all {clear.length} clear answers</button>}</div>
+        <div className="flex flex-wrap items-center justify-between gap-3"><h3 className="text-lg font-bold">{cards.length ? `${cards.length} ${cards.length === 1 ? "point" : "points"} for you to review` : last.proposals.length ? "Everything is reviewed" : "Nothing could be matched to a point"}{last.engine === "basic" && !last.share && <span className="tag ml-2 bg-ask-soft">No AI used</span>}</h3></div>
         {!last.proposals.length && <p className="mt-1 text-soft">Paste the reply again with a little more of its text, or write the answers in yourself.</p>}
-        <ul className="divide-y divide-line">{cards.map((p) => <Card key={p.id} p={p} />)}</ul>
+        {think.length > 0 && <ul className="divide-y divide-line">{think.map((p) => <Card key={p.id} p={p} />)}</ul>}
+        {clear.length > 0 && <div className="mt-2 mb-3 rounded-xl bg-canvas px-4 py-3"><div className="flex flex-wrap items-center justify-between gap-3"><h4 className="font-semibold">{clear.length === 1 ? "1 clear answer" : `${clear.length} clear answers`}</h4>
+          {clear.length > 1 && <button type="button" className="btn-main" onClick={() => act(`Accepted ${clear.length} answers`, (x) => clear.reduce((y, p) => accept(p.id)(y), x))}><Check size={18} aria-hidden="true" />Accept all {clear.length} clear answers</button>}</div>
+          <ul className="mt-1 divide-y divide-line">{clear.map((p) => <Card key={p.id} p={p} small />)}</ul></div>}
         {done.length > 0 && <details open={!cards.length && done.length < 4}><summary className="min-h-11 content-center font-semibold">{done.length} reviewed</summary><ul className="divide-y divide-line">{done.map((p) => <li key={p.id} data-testid="proposal" data-state={p.state} className="flex items-baseline justify-between gap-4 py-2 text-soft"><span className="min-w-0 break-words"><b>{p.state === "accepted" ? "Accepted" : "Skipped"}:</b> {p.evidence.quote}</span>{p.state === "skipped" && <button type="button" className="btn-quiet shrink-0" onClick={() => act("Card reopened", mark(p.id, "open"))}>Look again</button>}</li>)}</ul></details>}
         {last.unused.length > 0 && <details><summary className="min-h-11 content-center font-semibold">{last.unused.length === 1 ? "1 sentence was" : `${last.unused.length} sentences were`} not matched to anything</summary><ul className="space-y-1.5 rounded-xl bg-canvas px-4 py-3">{last.unused.map((u) => <li key={u.start}><Proof e={u} /></li>)}</ul></details>}
         {last.caught.length > 0 && <details><summary className="min-h-11 content-center font-semibold">Our code did not use {last.caught.length} of the AI’s points</summary><ul className="list-disc space-y-1 rounded-xl bg-canvas py-3 pr-4 pl-8 text-[0.9375rem]">{last.caught.map((c) => <li key={c}>{c}</li>)}</ul></details>}
@@ -208,13 +222,17 @@ const Moved = ({ title, kind, list }: { title: string; kind: "confirmed" | "uncl
   : <div><h3 className="font-sans font-semibold tracking-normal">{title}</h3><ul className="mt-1.5 space-y-2">{list.map((c) => <li key={c.id} className="flex gap-2.5"><StatusMark kind={kind} size={22} pop /><a href={`#checks/${c.id}`} className="min-w-0 hover:underline">{c.scene} <b className="font-semibold">{c.status === "settled" ? c.answer : c.note}</b></a></li>)}</ul></div>);
 
 const TITLE = { new: "New request. You did not ask about this", change: "Changes something already settled", agree: "Agrees with your guess", answer: "Answers", maybe: "Mentions it, but does not settle it" };
-function Card({ p }: { p: Proposal }) {
+function Card({ p, small }: { p: Proposal; small?: boolean }) {
   const { b, act } = useProject();
   const preview = useMemo(() => applyProposal(b, p), [b, p]);
   const labels = p.targets.map((t) => targetLabel(b, t)).filter(Boolean);
   const gone = p.kind !== "new" && !labels.length;
   const before = p.kind === "change" ? preview.brief.history.at(-1)?.before : "";
   const save = !gone && canSave(p);
+  if (small && save) return (
+    <li data-testid="proposal" data-state="open" className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5 sm:flex-nowrap"><div className="min-w-0 flex-1 basis-full sm:basis-0"><p className="text-[0.9375rem] text-soft">{p.agrees ? "Agrees with your guess" : labels.join(" ")}</p>{p.agrees && <p>{p.text}</p>}<Proof e={p.evidence} />{p.note && <p className="text-[0.9375rem] text-soft">{p.note}</p>}{preview.effects.length > 0 && <p data-testid="effects" className="text-[0.9375rem] text-soft">Also: {preview.effects.join(" ")}</p>}</div>
+      <div className="flex shrink-0 gap-1 max-sm:-ml-2"><button type="button" className="btn-quiet min-h-11 px-3" onClick={() => act("Skipped", mark(p.id, "skipped"))}>Skip</button><button type="button" className="btn-quiet min-h-11 px-3 text-ink" onClick={() => act("Accepted", accept(p.id))}>Accept</button></div></li>
+  );
   return (
     <li data-testid="proposal" data-state="open" className="flex flex-wrap gap-x-3 gap-y-2 py-4 lg:flex-nowrap"><StatusMark kind={!p.firm ? "unclear" : p.kind === "change" ? "conflict" : p.kind === "new" ? "missing" : "confirmed"} label={!p.firm ? "Not settled" : p.kind === "change" ? "Change" : p.kind === "new" ? "New" : "Answer"} />
       <div className="min-w-0 flex-1 basis-3/4 space-y-1.5 lg:basis-0"><p className="text-sm font-semibold text-soft">{TITLE[p.kind === "answer" ? (!p.firm ? "maybe" : p.agrees ? "agree" : "answer") : p.kind]}</p>

@@ -2,6 +2,7 @@
 import { ArrowRight } from "lucide-react";
 import { firstQuestions } from "@/lib/questions";
 import { openAssumptions } from "@/lib/assumptions";
+import { beforeAfter } from "@/lib/output";
 import { readiness, settledCount, type Reason } from "@/lib/readiness";
 import type { Brief } from "@/lib/schema";
 import { go, replyLabel, useProject, type View } from "../project";
@@ -29,6 +30,8 @@ export function OverviewView() {
   const ready = readiness(b);
   const { settled, total } = settledCount(b);
   const step = nextStep(b, link.answered || link.busy);
+  // The open situations are listed in the table, so they are not repeated here.
+  const other = ready.risks.filter((r) => !b.checks.some((c) => c.id === r.id));
   return (
     <div className="space-y-6">
       <h1 className="text-3xl font-extrabold sm:text-4xl"><Editable label="Project title" value={b.title} placeholder="Name this project" onChange={(title) => change((x) => ({ ...x, title }))} /></h1>
@@ -39,24 +42,41 @@ export function OverviewView() {
         {step && <div className="rounded-xl bg-white p-5"><h3 className="text-lg font-bold">{step.title}</h3><p className="mt-1 text-[0.9375rem] text-soft">{step.text}</p><button type="button" className="btn-main mt-4 w-full sm:w-auto" onClick={() => go(step.view, step.target)}>{step.button}<ArrowRight size={18} aria-hidden="true" /></button></div>}
       </section>
 
+      <BeforeAfter />
       <Matrix />
-      <div className={`grid gap-6 lg:items-start ${ready.blockers.length ? "lg:grid-cols-2" : ""}`}>
-        {ready.blockers.length > 0 && <Reasons id="blockers" title="What blocks a price" list={ready.blockers} mark="conflict" none="" />}
-        <Reasons id="risks" title="What to write into your offer" list={ready.risks} mark="unclear" none="No open points." />
+      <div className={`grid gap-6 lg:items-start ${ready.blockers.length && other.length ? "lg:grid-cols-2" : ""}`}>
+        {ready.blockers.length > 0 && <Reasons id="blockers" title="What blocks a price" list={ready.blockers} mark="conflict" />}
+        {other.length > 0 && <Reasons id="risks" title="Smaller points still open" list={other} mark="unclear" />}
       </div>
+      {ready.level !== "blocked" && ready.risks.length > 0 && <p className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 rounded-xl border border-line bg-white px-4 py-3 sm:px-6"><span>The open points are ready as text for your offer.</span><Next href="#brief/offer">Conditions for your offer</Next></p>}
       <Changes />
     </div>
   );
 }
 
-function Reasons({ id, title, list, mark, none }: { id: string; title: string; list: Reason[]; mark: Mark; none: string }) {
+function Reasons({ id, title, list, mark }: { id: string; title: string; list: Reason[]; mark: Mark }) {
   const row = (r: Reason) => <li key={r.id}><a href={`#${VIEW[r.view]}/${r.id}`} className="group flex min-h-11 items-start gap-3 rounded-lg px-1 py-2.5 hover:bg-canvas"><StatusMark kind={mark} size={22} label="Open" /><span className="min-w-0 flex-1 break-words">{r.text}</span><ArrowRight size={17} className="mt-1 shrink-0 text-muted group-hover:text-ink" aria-hidden="true" /></a></li>;
   return (
     <Section id={id} title={title}>
-      {list.length === 0 && <p className="text-soft">{none}</p>}
-      <ul className="divide-y divide-line">{list.slice(0, 5).map(row)}</ul>
-      {list.length > 5 && <details className="border-t border-line pt-2"><summary className="min-h-9 content-center font-semibold">{list.length - 5} more</summary><ul className="divide-y divide-line">{list.slice(5).map(row)}</ul></details>}
+      <ul className="divide-y divide-line">{list.slice(0, 4).map(row)}</ul>
+      {list.length > 4 && <details className="border-t border-line pt-2"><summary className="min-h-9 content-center font-semibold">{list.length - 4} more</summary><ul className="divide-y divide-line">{list.slice(4).map(row)}</ul></details>}
     </Section>
+  );
+}
+
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+/** What asking the client changed, counted from the test runs and from the points the user accepted. */
+function BeforeAfter() {
+  const { b } = useProject();
+  const x = beforeAfter(b);
+  if (!x) return null;
+  const bar = (label: string, n: number, of: number, tone: string) => (
+    <div><p className="font-semibold text-soft">{label}</p><p className="mt-0.5 font-display text-2xl font-extrabold tabular-nums sm:text-3xl">{n} of {of} <span className="font-sans text-base font-normal tracking-normal text-soft">situations settled</span></p>
+      <div aria-hidden="true" className="mt-2.5 flex gap-1.5">{Array.from({ length: of }, (_, i) => <span key={i} className={`h-2.5 flex-1 rounded-full ${i < n ? tone : "bg-line"}`} />)}</div></div>);
+  const got = [x.answers && plural(x.answers, "answer"), x.changes && plural(x.changes, "change"), x.requests && plural(x.requests, "new request")].filter(Boolean);
+  return (
+    <Section id="before-after" title="Before and after you asked"><div className="grid gap-x-10 gap-y-5 sm:grid-cols-2">{bar("With the first message only", x.before, x.total, "bg-line-2")}{bar("Now", x.now, x.totalNow, "bg-good")}</div>
+      {got.length > 0 && <p className="mt-4 text-soft">You accepted {got.length > 1 ? `${got.slice(0, -1).join(", ")} and ${got.at(-1)}` : got[0]} from your client, each with their own words as proof.</p>}</Section>
   );
 }
 
@@ -74,9 +94,9 @@ function Matrix() {
     <Section id="matrix" title="Everyday situations" intro={b.checkSource === "ai" ? "Moments that will happen after launch. One passes only when the client’s own words settle it." : "General situations, chosen by our code because no AI was available."} action={<Next href="#checks">Open the test</Next>}>
       <div className="-mx-4 overflow-x-auto px-4 sm:-mx-6 sm:px-6" tabIndex={0} role="region" aria-label="Situations after each reply">
         <table className="w-full border-collapse text-left">
-          <thead><tr className="text-sm text-muted"><th scope="col" className="py-2 pr-4 font-semibold">{b.checks.length - open} of {b.checks.length} settled</th>{cols.map((c) => <th key={c.id} scope="col" className="w-24 px-1 py-2 text-center align-bottom leading-tight font-semibold">{c.label}</th>)}</tr></thead>
+          <thead><tr className="text-sm text-muted"><th scope="col" className="py-2 pr-4 font-semibold">{b.checks.length - open} of {b.checks.length} settled</th>{cols.map((c) => <th key={c.id} scope="col" className="w-14 px-1 py-2 text-center align-bottom text-xs leading-tight font-semibold sm:w-24 sm:text-sm">{c.label}</th>)}</tr></thead>
           <tbody>{b.checks.map((c) => (
-            <tr key={c.id} className="border-t border-line"><th scope="row" className="min-w-52 py-2.5 pr-4 font-normal"><a href={`#checks/${c.id}`} className="block rounded hover:underline"><b className="font-semibold">{c.scene}</b> <span className="text-soft">{c.question}</span></a></th>
+            <tr key={c.id} className="border-t border-line"><th scope="row" className="min-w-36 py-2.5 sm:min-w-52 pr-4 font-normal"><a href={`#checks/${c.id}`} className="block rounded hover:underline"><b className="font-semibold">{c.scene}</b> <span className="text-soft">{c.question}</span></a></th>
               {cols.map((col) => { const s = col.of(c.id); return <td key={col.id} className="px-1 py-2.5 text-center"><span className="inline-grid">{s ? <StatusMark kind={s === "settled" ? "confirmed" : "unclear"} size={26} /> : <span className="text-sm text-muted" title="Not part of this run">–<span className="sr-only"> not part of this run</span></span>}</span></td>; })}</tr>))}</tbody>
         </table>
       </div>
@@ -88,14 +108,17 @@ const KIND = { answer: "Answered", change: "Changed", new: "New request" } as co
 export function Changes() {
   const { b } = useProject();
   if (!b.history.length) return null;
-  return (
-    <Section id="changes" title="What changed, and why" intro="Only points you accepted.">
-      <ol className="divide-y divide-line">{b.history.toReversed().map((h) => (
+  const all = b.history.toReversed(), big = all.filter((h) => h.kind !== "answer"), small = all.filter((h) => h.kind === "answer");
+  const row = (h: Brief["history"][number]) => (
         <li key={h.id} data-testid="history" className="grid gap-x-6 gap-y-1 py-4 sm:grid-cols-[8rem_1fr]"><p className="text-sm text-muted">{replyLabel(b, h.reply)}<br />{new Date(h.at).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}</p>
           <div className="min-w-0"><p><b>{KIND[h.kind]}:</b> {h.kind === "new" ? h.after : h.label}</p>
             {h.before && <p className="text-soft">Before: <del>{h.before}</del></p>}
             {h.kind === "answer" && h.after !== h.evidence.quote && <p className="font-semibold">{h.after}</p>}<Proof e={h.evidence} />
-            <Effects list={h.effects} /></div></li>))}</ol>
+            <Effects list={h.effects} /></div></li>);
+  return (
+    <Section id="changes" title="What changed, and why" intro="Only points you accepted.">
+      {big.length > 0 && <ol className="divide-y divide-line">{big.map(row)}</ol>}
+      {small.length > 0 && <details open={!big.length && small.length < 4} className={big.length ? "border-t border-line pt-2" : ""}><summary className="min-h-11 content-center font-semibold">{small.length} {small.length === 1 ? "answer" : "answers"} accepted</summary><ol className="divide-y divide-line">{small.map(row)}</ol></details>}
     </Section>
   );
 }

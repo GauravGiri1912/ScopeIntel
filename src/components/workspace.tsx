@@ -10,7 +10,7 @@ import type { Brief, Evidence } from "@/lib/schema";
 import { updateProject, useProjects, useSaveState } from "@/lib/store";
 import { SampleNote, Steps, Tip } from "./guide";
 import { Header } from "./landing";
-import { go, ProjectContext, useHash, VIEWS, type Change, type View } from "./project";
+import { go, ProjectContext, reveal, useHash, VIEWS, type Change, type View } from "./project";
 import { Logo } from "./ui";
 import { BriefView } from "./views/brief";
 import { ChecksView } from "./views/checks";
@@ -59,7 +59,7 @@ function Editor({ b }: { b: Brief }) {
 
   useEffect(() => {
     if (!target) { scrollTo({ top: 0, behavior: "instant" }); return; }
-    const t = setTimeout(() => { const el = document.getElementById(target); el?.scrollIntoView({ block: "center" }); if (el?.tagName === "LI") el.classList.add("flash"); }, 60);
+    const t = setTimeout(() => { const el = reveal(target); el?.scrollIntoView({ block: "center" }); if (el?.tagName === "LI") el.classList.add("flash"); }, 60);
     return () => clearTimeout(t);
   }, [view, target]);
   useEffect(() => { document.title = `${b.title || "Project"} | ScopeIntel`; }, [b.title]);
@@ -98,7 +98,7 @@ function Editor({ b }: { b: Brief }) {
               {link.busy ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : <button type="button" className="btn-main" onClick={link.bring}>Read the answers and test again</button>}</div>}
             {link.error && <p role="alert" className="no-print mb-5 rounded-xl bg-stop-soft px-4 py-3">{link.error}</p>}
             <SampleNote /><Steps /><Tip key={view} view={view} />
-            {view === "overview" && <OverviewView />}{view === "scope" && <ScopeView />}{view === "checks" && <ChecksView />}{view === "client" && <ClientView />}{view === "brief" && <BriefView />}
+            <div key={`view-${view}`} className="rise">{view === "overview" && <OverviewView />}{view === "scope" && <ScopeView />}{view === "checks" && <ChecksView />}{view === "client" && <ClientView />}{view === "brief" && <BriefView />}</div>
           </div>
         </main>
       </div>

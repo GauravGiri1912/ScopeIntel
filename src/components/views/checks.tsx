@@ -2,7 +2,8 @@
 import { LoaderCircle, RotateCw } from "lucide-react";
 import { useState } from "react";
 import { newId } from "@/lib/assemble";
-import { DECISION } from "@/lib/decisions";
+import { openAssumptions } from "@/lib/assumptions";
+import { DECISION, isBlocking } from "@/lib/decisions";
 import { sectionText } from "@/lib/output";
 import { checkQuestion, firstQuestions } from "@/lib/questions";
 import { testAgain } from "@/lib/rounds";
@@ -91,21 +92,27 @@ function AddSituation() {
 function Decisions() {
   const { b, change } = useProject();
   const used = b.decisions.filter((d) => d.status !== "not_needed").sort((x, y) => Number(x.status === "confirmed") - Number(y.status === "confirmed") || DECISION[y.id].weight - DECISION[x.id].weight);
+  const assumed = new Set(openAssumptions(b).map((a) => a.decision));
+  const first = used.filter((d) => d.status !== "confirmed" && isBlocking(d.id) && !assumed.has(d.id)), done = used.filter((d) => d.status === "confirmed");
+  const later = used.filter((d) => !first.includes(d) && !done.includes(d));
   const spare = b.decisions.filter((d) => d.status === "not_needed");
   const bringBack = (d: DecisionState) => change((x) => ({ ...x, decisions: x.decisions.map((y) => (y.id === d.id ? { ...y, status: "missing" } : y)), questions: x.questions.some((q) => q.related.id === d.id) ? x.questions : [...x.questions, { id: `q-decision-${d.id}`, text: DECISION[d.id].question, why: DECISION[d.id].why, weight: DECISION[d.id].weight, priority: "medium", related: { kind: "decision", id: d.id, label: DECISION[d.id].label }, origin: "client", answer: "", options: DECISION[d.id].choices ?? [], ask: "auto" }] }));
   return (
     <Section id="decisions" title="The basics every project needs" intro="A fixed list of 17 decisions, so what counts as missing never depends on the AI." action={<CopyButton what="key decisions" text={() => sectionText(b, "decisions")} />}>
-      <ul className="divide-y divide-line">{used.map((d) => <DecisionRow key={d.id} d={d} />)}</ul>
+      {first.length > 0 ? <><h3 className="border-b border-line pb-2 font-bold">These decide the price or the date</h3><ul className="divide-y divide-line">{first.map((d) => <DecisionRow key={d.id} d={d} />)}</ul></> : <p className="rounded-xl bg-good-soft px-4 py-3">No basic decision blocks a price.</p>}
+      <Later title={`${later.length} smaller or covered by a usual guess`} list={later} /><Later title={`${done.length} settled`} list={done} />
       {spare.length > 0 && <details className="mt-3 border-t border-line pt-2"><summary className="min-h-11 content-center font-semibold text-soft">{spare.length} probably not needed here</summary><ul className="mt-1 flex flex-wrap gap-2">{spare.map((d) => <li key={d.id}><button type="button" title={d.note || undefined} className="min-h-11 rounded-ctl border border-line-2/60 px-3 hover:border-ink" onClick={() => bringBack(d)}>{DECISION[d.id].label}: add back</button></li>)}</ul></details>}
     </Section>
   );
 }
 
+const Later = ({ title, list }: { title: string; list: DecisionState[] }) => (list.length === 0 ? null : <details className="mt-3 border-t border-line pt-2"><summary className="min-h-11 content-center font-semibold">{title}</summary><ul className="divide-y divide-line">{list.map((d) => <DecisionRow key={d.id} d={d} />)}</ul></details>);
+
 function DecisionRow({ d }: { d: DecisionState }) {
   const { b, change, act } = useProject();
   const info = DECISION[d.id];
   const assume = d.status === "confirmed" ? undefined : b.assumptions.find((a) => a.decision === d.id);
-  const setAnswer = (answer: string) => change((x) => ({ ...x, decisions: x.decisions.map((y) => (y.id === d.id ? { ...y, answer, origin: "user", status: answer ? "confirmed" : y.evidence ? "unclear" : "missing" } : y)) }));
+  const setAnswer = (answer: string) => act("Answer saved", (x) => ({ ...x, decisions: x.decisions.map((y) => (y.id === d.id ? { ...y, answer, origin: "user", status: answer ? "confirmed" : y.evidence ? "unclear" : "missing" } : y)) }));
   return (
     <li id={`dec-${d.id}`} data-testid="decision" className="grid gap-x-6 gap-y-2 py-4 md:grid-cols-2">
       <div className="flex min-w-0 gap-3"><StatusMark kind={d.status === "confirmed" ? "confirmed" : assume?.include ? "assumed" : d.status === "unclear" ? "unclear" : "missing"} /><div className="min-w-0"><p className="font-semibold">{info.label}</p>

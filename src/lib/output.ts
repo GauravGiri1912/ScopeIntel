@@ -131,6 +131,23 @@ export function briefText(b: Brief): string {
   return [head, ...body].join("\n\n") + "\n";
 }
 
+/** The lines that protect a price while points are open. Empty when nothing is open. */
+export function offerConditions(b: Brief): string {
+  const assumed = openAssumptions(b), open = openQuestions(b);
+  const parts: string[] = [];
+  if (assumed.length) parts.push(["This price assumes:", ...assumed.map((a) => `- ${dot(a.text)}`)].join("\n"));
+  if (open.length) parts.push([`${assumed.length ? "These points are" : "This price is given while these points are"} not decided yet. If an answer adds work, the price or the date can change:`, ...open.map((q) => `- ${q.text.trim()}`)].join("\n"));
+  return parts.join("\n\n");
+}
+
+/** Where the project stood after the first message, and where it stands now. */
+export function beforeAfter(b: Brief) {
+  const first = b.runs[0];
+  if (!b.replies.length || !first?.results.length) return null;
+  const count = (kind: Brief["history"][number]["kind"]) => b.history.filter((h) => h.kind === kind).length;
+  return { before: first.results.filter((r) => r.status === "settled").length, total: first.results.length, now: b.checks.filter((c) => c.status === "settled").length, totalNow: b.checks.length, answers: count("answer"), changes: count("change"), requests: count("new") };
+}
+
 /** What the client's page asks, numbered. Saved with the reply, so every answer can be read next to its question. */
 export const linkText = (questions: { text: string; options: string[] }[], assumptions: string[]) =>
   [...questions.map((q, i) => `${i + 1}. ${q.text}${q.options.length ? `\n   For example: ${q.options.join(" / ")}` : ""}`), ...assumptions.map((a, i) => `${questions.length + i + 1}. We would normally assume: ${a} Is that right?`)].join("\n");
