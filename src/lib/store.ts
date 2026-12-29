@@ -43,7 +43,23 @@ function keep(next: Brief[]) {
 }
 
 const Saved = z.object({ saved: z.boolean() });
-async function push(id: string, keepalive = false): Promise<boolean> {
+/**
+ * Saves go one after another. The first save of a new visitor sets the cookie that says who owns the
+ * project. Two first saves at once would create two owners, and the project would be lost to both.
+ */
+let line: Promise<unknown> = Promise.resolve();
+let waiting = 0;
+/** True once the server has answered with this visitor's cookie. */
+let known = false;
+function push(id: string): Promise<boolean> {
+  clearTimeout(timers.get(id));
+  timers.delete(id);
+  waiting++;
+  const mine = line.then(() => send(id)).finally(() => { waiting--; });
+  line = mine;
+  return mine;
+}
+async function send(id: string, keepalive = false): Promise<boolean> {
   clearTimeout(timers.get(id));
   timers.delete(id);
   const b = load().find((x) => x.id === id);
@@ -51,8 +67,9 @@ async function push(id: string, keepalive = false): Promise<boolean> {
   setState("saving");
   try {
     await call(`/api/projects/${id}`, "PUT", { brief: b }, Saved, undefined, keepalive);
+    known = true;
     // Something may have been typed while this copy was on its way.
-    if (!timers.size) setState("saved");
+    if (!timers.size && waiting <= 1) setState("saved");
     return true;
   } catch (e) {
     const code = e instanceof ApiError ? e.code : "";
@@ -70,6 +87,7 @@ async function sync() {
   synced = true;
   try {
     const { projects } = await call("/api/projects", "GET", undefined, z.object({ projects: z.array(BriefSchema) }));
+    if (projects.length) known = true;
     const gone = read(GONE, z.string());
     const mine = new Map(load().map((b) => [b.id, b]));
     const theirs = new Map(projects.map((b) => [b.id, b]));
@@ -94,7 +112,8 @@ async function forget(id: string) {
 
 function subscribe(listener: () => void) {
   const onStorage = (e: StorageEvent) => { if (e.key === KEY) { cache = null; listener(); } };
-  const onHide = () => { for (const id of [...timers.keys()]) void push(id, true); };
+  // A page that closes cannot wait in line. Before the first save has finished it keeps the copy here, and the next visit sends it.
+  const onHide = () => { if (known || !waiting) for (const id of [...timers.keys()]) void send(id, true); };
   const onOnline = () => { void sync(); if (state === "offline") load().forEach((b) => later(b.id)); };
   listeners.add(listener);
   window.addEventListener("storage", onStorage);
