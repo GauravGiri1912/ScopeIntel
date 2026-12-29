@@ -178,6 +178,24 @@ test("the demo video opens, can be played with captions, and closes", async ({ p
   await expect(page.locator("video"), "the video stops when it is closed").toHaveCount(0);
 });
 
+test("projects can be duplicated and searched, and the copy is saved", async ({ page }) => {
+  await open(page);
+  await page.getByRole("textbox", { name: "Project title" }).fill("Cake shop");
+  await page.goto("/projects");
+  await expect(page.getByRole("searchbox")).toHaveCount(0);
+  await page.getByRole("button", { name: "Duplicate project Cake shop" }).click();
+  await expect(page.getByRole("link", { name: "Cake shop (copy)" })).toBeVisible();
+  await page.getByRole("searchbox", { name: "Search projects" }).fill("copy");
+  await expect(page.getByRole("status")).toHaveText("1 of 2 projects");
+  await page.getByRole("searchbox", { name: "Search projects" }).fill("zebra");
+  await expect(page.getByRole("status")).toContainText("No project contains");
+  await expect.poll(async () => page.evaluate(async () => (await (await fetch("/api/projects")).json()).projects.length)).toBe(2);
+  await page.getByRole("searchbox", { name: "Search projects" }).fill("copy");
+  await sound(page, "Search");
+  await page.getByRole("link", { name: "Cake shop (copy)" }).click();
+  await expect(page.getByTestId("verdict")).toBeVisible();
+});
+
 test("tips help on a first visit and stay closed", async ({ page }) => {
   await open(page);
   const tip = page.getByRole("complementary", { name: "Tip" });

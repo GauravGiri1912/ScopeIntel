@@ -1,18 +1,18 @@
 # Testing
 
-Results from 29 December 2026 on one Windows 11 computer. The public link was not yet deployed.
+Unit tests, browser tests, types, lint and build: 30 December 2026. Real AI tests: 29 December 2026. All on one Windows 11 computer. The public link was not yet deployed.
 
 | Check | Result |
 |---|---|
-| Unit tests (`npm test`) | 113 of 113 passed |
-| Browser tests (`npm run test:e2e`) | 18 of 18 passed: 9 workflows on desktop and phone sizes in Chromium |
+| Unit tests (`npm test`) | 162 of 162 passed |
+| Browser tests (`npm run test:e2e`) | 30 of 30 passed: 15 workflows on desktop and phone sizes in Chromium |
 | Real AI, first messages | 6 of 6 passed |
 | Real AI, client replies | 6 of 6 passed |
 | Real AI, 40 labelled questions | 21 of 21 open questions stayed open, 19 of 19 answered questions were settled |
 | Types, lint, production build | No errors |
 | `npm audit --omit=dev` | 0 known vulnerabilities |
 
-Browser tests use a real server, a real local database and real client links. Only the AI's answers are recorded, from a live run on the same day. The server runs without a key, which tests the "AI is not available" path for real.
+Browser tests use a real server, a real local database and real client links. Only the AI's answers are recorded, from a live run on 29 December. The server runs without a key, which tests the "AI is not available" path for real.
 
 Three of the desktop workflows also passed with the app connected through the normal Postgres driver to a PGlite server. A hosted Postgres was not tested yet.
 
@@ -57,6 +57,9 @@ The first complete live run passed every step, but the brief was wrong in five p
 | Ownership, links that are closed, answered or expired, call limits | Unit, browser |
 | Data returns from the database after the browser copy is deleted | Browser |
 | Simple, long, vague, contradictory and technical requests | Unit, real AI |
+| An answer about something else does not settle the question | Unit, browser |
+| Sample project without AI, demo video, tips, search and duplicate | Browser |
+| Conditions for the offer, before and after | Unit, browser |
 | Hidden instructions in messages and replies | Unit, real AI |
 | Replies: numbered, changed mind, unsure, two sides, Hinglish | Unit, real AI |
 | Empty request, broken AI answer, no AI at all | Unit, browser |

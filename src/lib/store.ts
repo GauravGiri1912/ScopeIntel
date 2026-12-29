@@ -124,6 +124,13 @@ function subscribe(listener: () => void) {
 }
 
 export const addProject = (b: Brief) => { keep([b, ...load()]); later(b.id); };
+/** A copy to try something else. The client's link stays with the original, because it can be answered only once. */
+export const copyOf = (b: Brief, now = new Date().toISOString()): Brief => ({ ...structuredClone(b), id: crypto.randomUUID(), title: `${b.title.trim() || "Untitled project"} (copy)`, createdAt: now, updatedAt: now, share: null });
+/** Every word must appear somewhere in the title or in what the client wrote. */
+export const findProjects = (list: Brief[], words: string) => {
+  const need = words.toLowerCase().split(/\s+/).filter(Boolean);
+  return list.filter((b) => { const text = [b.title, b.source, ...b.replies.map((r) => r.text)].join(" ").toLowerCase(); return need.every((w) => text.includes(w)); });
+};
 export const updateProject = (id: string, change: (b: Brief) => Brief) => {
   keep(load().map((b) => (b.id === id ? { ...change(b), updatedAt: new Date().toISOString() } : b)));
   later(id);
