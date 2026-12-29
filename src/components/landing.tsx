@@ -10,6 +10,7 @@ import { sampleProject } from "@/lib/sample";
 import { SAMPLES } from "@/lib/samples";
 import { AnalyzeRequestSchema, MAX_REQUEST_CHARS, type Brief } from "@/lib/schema";
 import { addProject, useProjects } from "@/lib/store";
+import { WatchDemo } from "./demo";
 import { Example } from "./example";
 import { Logo, StatusMark } from "./ui";
 
@@ -89,8 +90,8 @@ export function Landing() {
                 <div>
                   <h1 className="text-[2.6rem] leading-[1.02] font-extrabold sm:text-6xl">Try the project before you build it</h1>
                   <p className="mt-5 max-w-lg text-lg text-white/85">For freelancers and small teams who must price a project from a short message. ScopeIntel finds what nobody has decided, gets the answers from your client, and writes a brief you can price.</p>
-                  <div className="mt-7 flex flex-wrap items-center gap-x-4 gap-y-3"><button type="button" disabled={!ready || opening} onClick={() => void openSample()} className="btn border border-white/50 hover:bg-white/10"><FolderOpen size={18} aria-hidden="true" />{opening ? "Opening" : "Open a sample project"}</button></div>
-                  <p className="mt-2 text-sm text-white/80">Opens at once. A recorded real example, no typing needed.</p>
+                  <div className="mt-7 flex flex-wrap items-center gap-3"><button type="button" disabled={!ready || opening} onClick={() => void openSample()} className="btn border border-white/50 hover:bg-white/10"><FolderOpen size={18} aria-hidden="true" />{opening ? "Opening" : "Open a sample project"}</button><WatchDemo /></div>
+                  <p className="mt-2 text-sm text-white/80">The sample opens at once. It is a recorded real example, no typing needed.</p>
                 </div>
                 <div>
                   <form onSubmit={(e) => { e.preventDefault(); void run(); }} className="rounded-2xl bg-white p-4 text-ink shadow-2xl sm:p-5">

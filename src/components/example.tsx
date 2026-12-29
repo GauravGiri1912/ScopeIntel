@@ -1,6 +1,9 @@
 "use client";
 import { useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
+import clientPage from "@/assets/client-page.webp";
+import overview from "@/assets/overview.webp";
 import { StatusMark } from "./ui";
 
 /** A worked example written by the team, and labelled as one. The real tool never uses these lines. */
@@ -31,7 +34,17 @@ export function Example() {
               </div></li>))}</ul>
         </div>
       </section>
-      <section aria-labelledby="how-title" className="border-t border-line bg-white">
+      <section aria-labelledby="look-title" className="on-dark overflow-hidden bg-ink text-white">
+        <div className="mx-auto max-w-6xl px-4 pt-14 sm:px-6 sm:pt-20">
+          <div className="max-w-2xl"><h2 id="look-title" className="text-3xl font-extrabold sm:text-4xl">You see what is safe to price. Your client sees a few taps.</h2>
+            <p className="mt-3 text-lg text-white/85">Both pictures are from the sample project in this app.</p></div>
+          <div className="mt-9 flex items-end gap-5 sm:gap-8">
+            <Image src={overview} alt="Overview of the sample project: You can price it, with conditions. One of six situations was settled before the client was asked, three are settled now." sizes="(min-width: 1152px) 800px, 100vw" className="min-w-0 flex-1 rounded-t-xl ring-1 ring-white/20 max-sm:hidden" />
+            <Image src={clientPage} alt="The client’s page on a phone: You have 6 quick questions. The first asks if around ₹60,000 is a firm limit, with answers to tap." sizes="(min-width: 640px) 270px, 80vw" className="w-[26%] min-w-56 shrink-0 rounded-t-2xl max-sm:mx-auto max-sm:w-4/5" />
+          </div>
+        </div>
+      </section>
+      <section aria-labelledby="how-title" className="bg-white">
         <div className="mx-auto grid max-w-6xl gap-10 px-4 py-14 sm:px-6 sm:py-20 lg:grid-cols-[.8fr_1.4fr] lg:gap-12">
           <h2 id="how-title" className="text-3xl font-extrabold sm:text-4xl">What happens to your client’s message</h2>
           <ol className="divide-y divide-line">{[

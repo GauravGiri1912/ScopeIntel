@@ -86,6 +86,7 @@ test("an answer about something else does not settle the question", async ({ pag
 test("edits are kept after a reload, can be undone, and stay private", async ({ page, browser }) => {
   const id = await open(page);
   await tab(page, "Scope");
+  await expect(page.getByTestId("requirement").first()).toBeVisible();
   const count = await page.getByTestId("requirement").count();
   await page.getByRole("button", { name: /^Remove Customers can order/ }).click();
   await expect(page.getByTestId("requirement")).toHaveCount(count - 1);
@@ -160,6 +161,21 @@ test("the sample opens without AI, says what is recorded, and reaches a brief", 
   await page.getByRole("button", { name: "Delete the project" }).click();
   await expect(page.getByRole("heading", { name: "No projects yet" })).toBeVisible();
   expect(ai, "no AI call was made").toBe(0);
+});
+
+test("the demo video opens, can be played with captions, and closes", async ({ page, request }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Watch the demo" }).click();
+  const demo = page.getByRole("dialog", { name: "Demo video" });
+  await expect(demo.locator("video")).toBeVisible();
+  await expect(demo.locator("video source")).toHaveAttribute("src", "/demo.mp4");
+  for (const [path, type] of [["/demo.mp4", "video/mp4"], ["/demo.vtt", "text/vtt"], ["/demo.jpg", "image/jpeg"]]) {
+    const r = await request.get(path);
+    expect(r.status(), path).toBe(200);
+    expect(r.headers()["content-type"], path).toContain(type);
+  }
+  await demo.getByRole("button", { name: "Close the video" }).click();
+  await expect(page.locator("video"), "the video stops when it is closed").toHaveCount(0);
 });
 
 test("tips help on a first visit and stay closed", async ({ page }) => {

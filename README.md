@@ -16,7 +16,9 @@ Built by team hg6962250 for the HackTheFuture hackathon (Agentic AI Engineer · 
 2. **The project is tested.** AI fits seven fixed kinds of everyday trouble to this project. A second AI step looks for the answer in the client's words. No real quote, no pass.
 3. **The client answers.** You choose the questions and send one link. The client taps answers on a phone, without an account. You can also paste an email.
 4. **The same test runs again.** You see what is settled, what opened up again, and what else a change touches. Nothing enters the brief until you accept it.
-5. **You get a brief.** Scope, agreed behaviour, decisions, open points and changes, ready to print or save as PDF.
+5. **You get a brief.** Scope, agreed behaviour, decisions, open points and changes, ready to print or save as PDF, plus the conditions to paste under your price.
+
+**In a hurry?** "Open a sample project" on the start page needs no AI and no typing. It is a real AI run, recorded and labelled as such. "Watch the demo" shows the whole flow in about two minutes.
 
 ![The client's page on a phone](docs/screenshot-client.png)
 
@@ -26,6 +28,7 @@ Built by team hg6962250 for the HackTheFuture hackathon (Agentic AI Engineer · 
 - **No made-up score.** "Not safe to price yet" follows from rules anyone can read in `src/lib/readiness.ts`.
 - **Every line remembers why it is true.** If the opening moves from 14 March to 20 March, everything that rested on the old date is reopened, including settled situations.
 - **Guesses are said out loud.** Two rounds of changes, who approves, who pays for hosting: the usual silent assumptions are shown to the client as something to correct.
+- **Before and after.** The same situations are counted before and after the client answers, so you can see what asking changed.
 - **It keeps working when AI does not.** Tapped answers are matched by code, and Basic mode needs no AI at all.
 
 ## Run it
