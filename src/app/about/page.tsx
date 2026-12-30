@@ -27,6 +27,9 @@ export default function About() {
         <ul className="mt-4 grid gap-x-8 sm:grid-cols-2">{Object.values(KINDS).map((k) => <li key={k.label} className="border-t border-line py-3"><b>{k.label}:</b> <span className="text-soft">{k.hint}</span></li>)}</ul>
         <p className="mt-4">The seven kinds are fixed in our code. AI only fits them to the project. A second AI step then looks for the answer in the client’s words. A moment passes only if it returns a real quote and our code finds that quote in the message. After every reply, the same moments run again.</p>
 
+        <H>From a WhatsApp chat</H>
+        <p>Paste a chat or open an export, and say who your client is. Code keeps only their messages. Yours are not sent to the AI and never count as proof. A bare “ok” does not say what it agrees to, so it is listed but not used.</p>
+
         <H>Three labels</H>
         <ul className="space-y-3">
           <li className="flex gap-3"><StatusMark kind="confirmed" /><p><b>Confirmed.</b> The client wrote it, and code found the exact words.</p></li>
@@ -52,12 +55,13 @@ export default function About() {
           <li>There are no accounts. A random key in a browser cookie connects you to your projects, so clearing cookies means losing access to the online copy. On the Projects page you can save a backup file and open it in another browser.</li>
           <li>Projects are saved in this browser and in our database. Deleting a project deletes its online copy, its link and the client’s answers.</li>
           <li>The client’s page shows the project title, your name if you give one, and the questions and guesses you chose. An agreement page shows the lines of that version and the price instead. Neither shows anything else. Anyone who has the link can open it.</li>
+          <li>From a chat, your own messages and everybody’s name labels are not sent to the AI. The short answers we did not use are saved with the message before them, so you can check them.</li>
           <li>Messages are sent to Google Gemini, or to Groq when Gemini is busy. We use Gemini’s free plan, so Google may use the text to improve its products and people may review it. Remove names and private details first.</li>
           <li>ScopeIntel never contacts your client.</li>
         </ul>
 
         <H>Known limits</H>
-        <ul className="list-disc space-y-2 pl-5"><li>It works best with messages in English about websites, apps and software.</li><li>The checks are strict, so a clear point is sometimes marked unclear.</li><li>The situations are chosen by AI. Two runs on the same message can choose different ones, and a gap can be missed.</li><li>“This also touches” finds lines with the same words, date or amount. The AI adds a few guesses, marked as something to check.</li><li>A later wish is compared with the agreed version by its words. The same wish in very different words can be missed, so read the line yourself.</li><li>It reads pasted text only, not PDF or Word files.</li></ul>
+        <ul className="list-disc space-y-2 pl-5"><li>It works best with messages in English about websites, apps and software.</li><li>The checks are strict, so a clear point is sometimes marked unclear.</li><li>The situations are chosen by AI. Two runs on the same message can choose different ones, and a gap can be missed.</li><li>“This also touches” finds lines with the same words, date or amount. The AI adds a few guesses, marked as something to check.</li><li>A later wish is compared with the agreed version by its words. The same wish in very different words can be missed, so read the line yourself.</li><li>It reads pasted text, WhatsApp exports and plain text files, not PDF, Word, pictures or voice messages.</li></ul>
 
         <H>Planned for Round 3, not built yet</H>
         <ul className="list-disc space-y-2 pl-5"><li><b>Documents:</b> read PDF and Word files, with the page behind every point.</li><li><b>Accounts:</b> open your projects on every device, without a backup file.</li><li><b>Your usual terms:</b> remember how you normally handle refunds, updates and changes, and propose that first.</li></ul>

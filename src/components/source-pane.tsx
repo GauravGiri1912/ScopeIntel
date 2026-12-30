@@ -2,6 +2,7 @@
 import { useMemo } from "react";
 import type { Brief } from "@/lib/schema";
 import { useProject } from "./project";
+import { ChatNote } from "./chat-picker";
 import { CopyButton } from "./ui";
 
 type Tone = "confirmed" | "unclear" | "conflict";
@@ -34,6 +35,7 @@ export function SourcePane({ onPick }: { onPick: (target: string) => void }) {
     <section id="source" aria-labelledby="source-title" className="card flex min-h-0 flex-col">
       <div className="flex items-center justify-between gap-2 border-b border-line py-2 pr-2 pl-5"><h2 id="source-title" className="text-lg font-bold">{b.replies.length ? "The client’s messages" : "The client’s message"}</h2><CopyButton what="the client’s first message" text={() => b.source} /></div>
       <div role="region" tabIndex={0} aria-label="The client’s exact words" className="min-h-0 overflow-y-auto px-5 py-4">
+        {b.chat && <div className="mb-4 rounded-xl bg-canvas px-3.5 py-3"><ChatNote use={b.chat} /></div>}
         {messages.map((m) => {
           const on = focus && focus.msg === m.id ? focus : null;
           const active = (p: (typeof m.parts)[number]) => !!on && p.start >= on.start && p.start < on.end;

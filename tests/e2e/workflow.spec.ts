@@ -348,6 +348,59 @@ test("own changes are in the history, and a backup brings a lost project back", 
   await expect(other.getByRole("button", { name: /^Remove project/ })).toHaveCount(1);
 });
 
+test("from a WhatsApp chat, only the client’s words are sent and can prove something", async ({ page }) => {
+  let sent = "";
+  page.on("request", (r) => { if (r.url().endsWith("/api/analyze")) sent = r.postDataJSON().request; });
+  await page.goto("/");
+  await page.getByRole("button", { name: "WhatsApp chat" }).click();
+  await page.getByRole("button", { name: "Test this project" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "who your client is" })).toBeVisible();
+  const chat = page.getByTestId("chat");
+  await chat.getByRole("checkbox", { name: /Rohan/ }).check();
+  await chat.getByRole("checkbox", { name: /Meera/ }).check();
+  await expect(chat.getByText("Leave yourself out")).toBeVisible();
+  await expect(chat.getByRole("button", { name: "Use only their words" })).toBeDisabled();
+  await chat.getByRole("checkbox", { name: /Rohan/ }).uncheck();
+  await sound(page, "Chat picker");
+  await chat.getByRole("button", { name: "Use only their words" }).click();
+  await expect(page.getByTestId("chat-note")).toContainText("2 short answers we did not use");
+  await page.getByRole("button", { name: "Test this project" }).click();
+  await page.getByRole("button", { name: "Continue in Basic mode" }).click();
+  expect(sent).toContain("Our budget is ₹50,000");
+  expect(sent, "the user’s own offer and the names never reach the AI").not.toMatch(/60,000|admin panel|5 pages|Meera|Rohan|Haan/);
+  await tab(page, "Scope");
+  await expect(page.getByTestId("source-text")).toHaveText(sent);
+  await page.getByText("2 short answers we did not use").click();
+  await expect(page.getByTestId("chat-note")).toContainText("5 pages, ok?");
+  await expect(page.locator("#requirements")).not.toContainText("5 pages");
+  await sound(page, "Scope from a chat");
+});
+
+test("a chat file can be opened, and other files are refused", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "Test this project" })).toBeEnabled();
+  const input = page.locator('input[type="file"]');
+  await input.setInputFiles({ name: "photo.zip", mimeType: "application/zip", buffer: Buffer.from("no zip") });
+  await expect(page.getByRole("alert").filter({ hasText: "WhatsApp export" })).toBeVisible();
+  await input.setInputFiles({ name: "WhatsApp Chat with Meera.txt", mimeType: "text/plain", buffer: Buffer.from("30/12/26, 10:12 am - Meera: We need a shop for our cakes\n30/12/26, 10:13 am - Rohan: Sure, 10 pages") });
+  await page.getByRole("checkbox", { name: /Meera/ }).check();
+  await page.getByRole("button", { name: "Use only their words" }).click();
+  await expect(page.getByRole("textbox", { name: "Your client’s message" })).toHaveValue("We need a shop for our cakes");
+});
+
+test("the AI’s steps are shown with what the code stopped", async ({ page }) => {
+  await page.route("**/api/analyze", (r) => r.fulfill({ contentType: "application/x-ndjson", body: recorded("analyze.ndjson").split("\n").map((l) => { if (!l.startsWith('{"type":"done"')) return l; const x = JSON.parse(l); x.brief.id = randomUUID(); x.brief.steps = [{ job: "read", model: "backup-model", ms: 2100, made: 27, stopped: 4, tried: [{ model: "first-model", why: "rate_limited" }] }]; return JSON.stringify(x); }).join("\n") }));
+  await page.goto("/");
+  await page.getByRole("button", { name: "Bakery website" }).click();
+  await page.getByRole("button", { name: "Test this project" }).click();
+  await page.locator("#ai-work summary").first().click();
+  await expect(page.getByTestId("ai-step")).toContainText("first-model was busy, so the next model took over.");
+  await expect(page.getByTestId("ai-step")).toContainText("4 changed or refused by code");
+  await sound(page, "AI steps");
+  await page.getByRole("link", { name: "Everything our code changed or left over" }).click();
+  await expect(page.locator("#log")).toHaveAttribute("open", "");
+});
+
 test("the demo video opens, can be played with captions, and closes", async ({ page, request }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Watch the demo" }).click();

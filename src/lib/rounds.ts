@@ -3,8 +3,13 @@
 import { newId } from "./assemble";
 import { requestReply, requestVerdicts, type LinkStatus } from "./client-api";
 import { basicReading, checkReply, DISAGREE, directVerdicts, linkReading, mergeExtra, replyPoints, replyRequest, type Reading } from "./reply";
-import type { Brief, CheckRequest, Reply } from "./schema";
+import { MAX_STEPS, type Brief, type Call, type CheckRequest, type Reply, type Step } from "./schema";
 import { applyRun, judgedOver, type Told } from "./situations";
+
+/** Adds the AI calls of this round, with what the code did not accept. */
+const withSteps = (b: Brief, more: Step[]): Brief => (more.length ? { ...b, steps: [...b.steps, ...more].slice(-MAX_STEPS) } : b);
+const testStep = (b: Brief, call: Call | undefined, judge: Told[]): Step[] => (call ? [{ ...call, job: "test", made: judge.length, stopped: judge.filter((v) => v.settled && b.checks.find((c) => c.id === v.id)?.status === "open").length }] : []);
+const replyStep = (call: Call | undefined, r: Reading | null, reply: Reply): Step[] => (call && r ? [{ ...call, job: "reply", made: r.answers.length + r.changes.length + r.additions.length, stopped: reply.caught.length }] : []);
 
 export interface Round { apply: (b: Brief) => Brief; reply: Reply; judged: boolean; read: boolean }
 
@@ -15,13 +20,14 @@ const asked = (b: Brief, replies: Pick<Reply, "sent" | "text">[]): CheckRequest 
 
 /** The judge looks at every situation again. What the client tapped is certain, so it wins over the judge. */
 async function rerun(b: Brief, reply: Reply, direct: Told[], signal?: AbortSignal) {
-  if (!b.checks.length) return { verdicts: direct, judged: false };
+  if (!b.checks.length) return { verdicts: direct, judged: false, judge: [] };
+  let call: Call | undefined;
   try {
-    const judge = await requestVerdicts(asked(b, [...b.replies, reply]), signal);
-    return { verdicts: judgedOver(direct, judge), judged: true };
+    const judge = await requestVerdicts(asked(b, [...b.replies, reply]), signal, (c) => { call = c; });
+    return { verdicts: judgedOver(direct, judge), judged: true, judge, call };
   } catch (e) {
     if (signal?.aborted) throw e;
-    return { verdicts: direct, judged: false };
+    return { verdicts: direct, judged: false, judge: [] };
   }
 }
 /** A guess the client said no to is not said again. This only takes something out of the brief, so it needs no review. */
@@ -43,10 +49,12 @@ export async function pastedRound(b: Brief, text: string, basic: boolean, signal
   }
   // The judge only needs the text, so both calls run side by side.
   const draft = { sent: b.sent, text } as Reply;
-  const [reading, tested] = await Promise.all([requestReply(replyRequest(b, text, points), signal), rerun(b, draft, [], signal)]);
+  let call: Call | undefined;
+  const [reading, tested] = await Promise.all([requestReply(replyRequest(b, text, points), signal, (c) => { call = c; }), rerun(b, draft, [], signal)]);
   const reply = checkReply(b, text, reading, points, "ai");
   const spare = tested.judged ? tested.verdicts : directVerdicts(reading, points);
-  return { reply, apply: finish(reply, spare), judged: tested.judged, read: true };
+  const apply = (x: Brief) => { const y = finish(reply, spare)(x); return y === x ? x : withSteps(y, [...replyStep(call, reading, reply), ...testStep(y, tested.call, tested.judge)]); };
+  return { reply, apply, judged: tested.judged, read: true };
 }
 
 /** Answers from the client's own page. Tapped answers need no AI, so this works even when the AI is busy. */
@@ -56,19 +64,22 @@ export async function linkRound(b: Brief, answers: NonNullable<LinkStatus["answe
   const { text, reading: tapped, extraFrom } = linkReading(b, share.items, answers.answers, answers.extra, points);
   let reading: Reading = tapped;
   let read = true;
+  let call: Call | undefined, extra: Reading | null = null;
   const draft = { sent: share.sent, text } as Reply;
   const direct = directVerdicts(tapped, points);
   const [tested] = await Promise.all([
     rerun(b, draft, direct),
-    answers.extra ? requestReply(replyRequest({ ...b, sent: share.sent }, text, points)).then((ai) => { reading = mergeExtra(tapped, ai, answers.extra, extraFrom); }).catch(() => { read = false; }) : null,
+    answers.extra ? requestReply(replyRequest({ ...b, sent: share.sent }, text, points), undefined, (c) => { call = c; }).then((ai) => { extra = ai; reading = mergeExtra(tapped, ai, answers.extra, extraFrom); }).catch(() => { read = false; }) : null,
   ]);
   const reply = checkReply(b, text, reading, points, answers.extra && read ? "ai" : "basic", { sent: share.sent, share: share.id });
-  return { reply, apply: finish(reply, tested.verdicts), judged: tested.judged, read };
+  const apply = (x: Brief) => { const y = finish(reply, tested.verdicts)(x); return y === x ? x : withSteps(y, [...replyStep(call, extra, reply), ...testStep(y, tested.call, tested.judge)]); };
+  return { reply, apply, judged: tested.judged, read };
 }
 
 /** Runs all situations again on the words there are now, for example after adding one by hand. */
 export async function testAgain(b: Brief): Promise<(b: Brief) => Brief> {
-  const verdicts = await requestVerdicts(asked(b, b.replies));
-  return (x) => applyRun(x, verdicts, "edit", newId("run"));
+  let call: Call | undefined;
+  const verdicts = await requestVerdicts(asked(b, b.replies), undefined, (c) => { call = c; });
+  return (x) => { const y = applyRun(x, verdicts, "edit", newId("run")); return withSteps(y, testStep(y, call, verdicts)); };
 }
 

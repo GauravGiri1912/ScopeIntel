@@ -9,6 +9,8 @@ import { DECISION } from "@/lib/decisions";
 import { linkText, messageOf, PRIORITY_LABEL } from "@/lib/output";
 import { firstQuestions, MAX_PICKED, openQuestions } from "@/lib/questions";
 import { baseline, compare, latest } from "@/lib/agreed";
+import { parseChat, type Chat } from "@/lib/chat";
+import { ChatPicker } from "../chat-picker";
 import { applyProposal, canSave, targetLabel } from "@/lib/reply";
 import { acceptCheck, refuseCheck, toReview } from "@/lib/review";
 import { pastedRound } from "@/lib/rounds";
@@ -162,9 +164,11 @@ function PasteReply() {
   const [text, setText] = useState(v?.state === "issue" && !b.replies.some((r) => r.text === v.note) ? v.note : "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ text: string; basic: boolean } | null>(null);
+  const [chat, setChat] = useState<Chat | null>(null);
   const abort = useRef<AbortController | null>(null);
   useEffect(() => () => abort.current?.abort(), []);
   const run = async (basic: boolean) => {
+    if (chat) return setError({ text: "Choose who your client is first.", basic: false });
     if (text.trim().length < 2) return setError({ text: "Paste the client’s reply first.", basic: false });
     setError(null); setBusy(true);
     const ctrl = (abort.current = new AbortController());
@@ -177,7 +181,8 @@ function PasteReply() {
   };
   return (
     <Section id="reply" title={base ? "Did they write again?" : "Did they reply by email or chat?"} intro={base ? `Paste the message. Every new wish is compared with version ${base.n}, which you both agreed on.` : "Paste the reply. Any language or order is fine."}>
-      <textarea value={text} onChange={(e) => setText(e.target.value)} disabled={busy} rows={4} maxLength={20_000} aria-label="The client’s reply" placeholder="1. Priya approves everything. 2. UPI only. And the opening moved to 20 March." className="field block resize-y" />
+      <textarea value={text} onChange={(e) => { setText(e.target.value); setChat(parseChat(e.target.value)); setError(null); }} disabled={busy} rows={4} maxLength={20_000} aria-label="The client’s reply" placeholder="1. Priya approves everything. 2. UPI only. And the opening moved to 20 March." className="field block resize-y" />
+      {chat && <ChatPicker key={chat.people.map((p) => p.name + p.count).join()} chat={chat} known={b.chat?.clients} onUse={(t) => { setText(t); setChat(null); setError(null); }} onNot={() => { setChat(null); setError(null); }} />}
       <div className="mt-3 flex flex-wrap items-center justify-between gap-3"><p className="text-sm text-soft">An AI service reads this text. Remove private details first.</p>
         {busy ? <div className="flex items-center gap-3"><span role="status" className="working font-semibold">Reading it and testing {b.checks.length} situations again</span><button type="button" className="btn-line" onClick={() => abort.current?.abort()}>Stop</button></div> : <button type="button" className="btn-main" onClick={() => run(false)}>Read the reply</button>}</div>
       {error && <div className="mt-3"><Notice role="alert"><p className="font-semibold">{error.text}</p>{error.basic && <><p className="mt-1 text-[0.9375rem]">Your text is still here. Without AI, our code can match numbered answers such as “1. Priya”.</p><button type="button" className="btn-line mt-2.5" onClick={() => run(true)}>Match numbered answers</button></>}</Notice></div>}

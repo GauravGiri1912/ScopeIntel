@@ -1,5 +1,5 @@
 import { assembleBrief } from "../assemble";
-import type { Brief, Check, CheckRequest, ReplyReading, ReplyRequest, Situations, Verdict } from "../schema";
+import type { Brief, Call, Check, CheckRequest, ReplyReading, ReplyRequest, Situations, Step, Verdict } from "../schema";
 import { ReadingSchema, replyReadingSchema, SituationsSchema, VerdictSchema } from "../schema";
 import { applyRun, decide } from "../situations";
 import { locate } from "../text";
@@ -34,10 +34,10 @@ export function pickSituations(source: string, s: Situations): Omit<Check, "id">
   return [...open.map(blank), ...clear.map((c) => blank({ ...c, kind: "said" }))];
 }
 
-export async function judge(ai: AIProvider[], input: CheckRequest, signal: AbortSignal): Promise<Verdict[]> {
+export async function judge(ai: AIProvider[], input: CheckRequest, signal: AbortSignal, onCall?: (c: Call) => void): Promise<Verdict[]> {
   const ids = input.checks.map((c) => c.id) as [string, ...string[]];
   const schema = z.object({ verdicts: z.array(VerdictSchema.extend({ id: z.enum(ids) })) }).refine((v) => ids.every((id) => v.verdicts.some((x) => x.id === id)), "Give one verdict for every id.");
-  return (await generateFirst(ai, { tier: "judge", system: JUDGE_SYSTEM, prompt: judgePrompt(input), schema, signal })).data.verdicts;
+  return (await generateFirst(ai, { tier: "judge", system: JUDGE_SYSTEM, prompt: judgePrompt(input), schema, signal, onCall })).data.verdicts;
 }
 
 /**
@@ -46,25 +46,26 @@ export async function judge(ai: AIProvider[], input: CheckRequest, signal: Abort
  * If only the situations fail, the brief is still useful, so our plain versions are shown and labelled.
  */
 export async function analyze(ai: AIProvider[], request: string, signal: AbortSignal, tell: (p: Progress) => void = () => {}): Promise<Brief> {
-  const reading = generateFirst(ai, { tier: "reader", system: READER_SYSTEM, prompt: readerPrompt(request), schema: ReadingSchema, signal }).then((r) => {
+  const calls: Partial<Record<Step["job"], Call>> = {};
+  const reading = generateFirst(ai, { tier: "reader", system: READER_SYSTEM, prompt: readerPrompt(request), schema: ReadingSchema, signal, onCall: (c) => { calls.read = c; } }).then((r) => {
     const b = assembleBrief(request, r.data, { engine: "ai", model: r.model });
     tell({ type: "read", asked: b.requirements.length, confirmed: b.requirements.filter((x) => x.status === "confirmed").length, dropped: b.caught.length, conflicts: b.contradictions.length });
     return r;
   });
-  const testing = generateFirst(ai, { tier: "judge", system: SITUATION_SYSTEM, prompt: situationPrompt(request), schema: SituationsSchema.refine((s) => pickSituations(request, { ...s, clear: [] }).length >= 3, "Write 5 open moments, each of a different kind, with questions and options about people, money and work, and no technical words such as system, website, import, login or database."), signal })
+  const testing = generateFirst(ai, { tier: "judge", system: SITUATION_SYSTEM, prompt: situationPrompt(request), schema: SituationsSchema.refine((s) => pickSituations(request, { ...s, clear: [] }).length >= 3, "Write 5 open moments, each of a different kind, with questions and options about people, money and work, and no technical words such as system, website, import, login or database."), signal, onCall: (c) => { calls.imagine = c; } })
     .then(async (r) => {
       const list = pickSituations(request, r.data).map((c, i) => ({ ...c, id: `s${i + 1}` }));
       tell({ type: "imagined", scenes: list.map((c) => c.scene) });
       let verdicts: Verdict[] = [];
       try {
-        verdicts = await judge(ai, { request, replies: [], checks: list }, signal);
+        verdicts = await judge(ai, { request, replies: [], checks: list }, signal, (c) => { calls.test = c; });
       } catch (e) {
         if (signal.aborted) throw e;
         tell({ type: "skipped", step: "tested" });
       }
       // A moment that should have been clear but has no proof was never a real gap, so it is dropped.
       const kept = list.filter((c) => c.kind !== "said" || decide({ source: request, replies: [] }, c, verdicts.find((v) => v.id === c.id)).status === "settled");
-      return { kept, verdicts };
+      return { kept, verdicts, made: r.data.open.length + r.data.clear.length, list };
     })
     .catch(() => { tell({ type: "skipped", step: "imagined" }); return null; });
 
@@ -73,13 +74,21 @@ export async function analyze(ai: AIProvider[], request: string, signal: AbortSi
   const renamed = tested?.kept.map((c, i) => ({ from: c.id, to: `s${i + 1}` })) ?? [];
   const brief = assembleBrief(request, data, { engine: "ai", model }, tested?.kept);
   const done = applyRun(brief, (tested?.verdicts ?? []).flatMap((v) => { const n = renamed.find((x) => x.from === v.id); return n ? [{ ...v, id: n.to }] : []; }), "first", "run-1");
+  const count = (job: Step["job"], made: number, stopped: number): Step[] => (calls[job] ? [{ ...calls[job], job, made, stopped }] : []);
+  const claims = data.requirements.length + data.ambiguities.length + data.deliverables.length + data.contradictions.length + data.decisions.filter((d) => d.state === "stated" || d.state === "unclear").length;
+  // The judge said "answered" without real proof, or a moment had to be dropped because nothing proved it.
+  const refused = tested ? tested.list.length - tested.kept.length + tested.verdicts.filter((v) => v.settled && tested.kept.some((c) => c.id === v.id) && decide({ source: request, replies: [] }, tested.list.find((c) => c.id === v.id)!, v).status === "open").length : 0;
+  done.steps = [
+    ...count("read", claims, brief.caught.length),
+    ...(tested ? [...count("imagine", tested.made, Math.max(0, tested.made - tested.list.length)), ...count("test", tested.verdicts.length, refused)] : []),
+  ];
   const settled = done.checks.filter((c) => c.status === "settled").length;
   tell({ type: "tested", settled, open: done.checks.length - settled });
   return done;
 }
 
 /** Says which quote in a reply belongs to which point. src/lib/reply.ts checks each one before the user sees it. */
-export async function readReply(ai: AIProvider[], input: ReplyRequest, signal: AbortSignal): Promise<ReplyReading> {
+export async function readReply(ai: AIProvider[], input: ReplyRequest, signal: AbortSignal, onCall?: (c: Call) => void): Promise<ReplyReading> {
   const schema = replyReadingSchema(input.open.map((p) => p.ref), input.settled.map((p) => p.ref), input.work.map((p) => p.ref));
-  return (await generateFirst(ai, { tier: "reader", system: REPLY_SYSTEM, prompt: replyPrompt(input), schema, signal })).data;
+  return (await generateFirst(ai, { tier: "reader", system: REPLY_SYSTEM, prompt: replyPrompt(input), schema, signal, onCall })).data;
 }

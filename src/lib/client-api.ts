@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { BriefSchema, replyReadingSchema, VerdictSchema, type Brief, type CheckRequest, type ReplyRequest } from "./schema";
+import { BriefSchema, CallSchema, replyReadingSchema, VerdictSchema, type Brief, type Call, type CheckRequest, type ReplyRequest } from "./schema";
 import type { Progress } from "./ai/pipeline";
 
 export class ApiError extends Error {
@@ -54,10 +54,10 @@ export async function requestBrief(request: string, signal: AbortSignal, tell: (
   throw new ApiError("server", "The connection ended before the analysis was finished. Please try again.");
 }
 
-export const requestReply = (input: ReplyRequest, signal?: AbortSignal) =>
-  call("/api/reply", "POST", input, z.object({ reading: replyReadingSchema(input.open.map((p) => p.ref), input.settled.map((p) => p.ref), input.work.map((p) => p.ref)) }), signal).then((r) => r.reading);
-export const requestVerdicts = (input: CheckRequest, signal?: AbortSignal) =>
-  call("/api/check", "POST", input, z.object({ verdicts: z.array(VerdictSchema) }), signal).then((r) => r.verdicts);
+export const requestReply = (input: ReplyRequest, signal?: AbortSignal, onCall?: (c: Call) => void) =>
+  call("/api/reply", "POST", input, z.object({ reading: replyReadingSchema(input.open.map((p) => p.ref), input.settled.map((p) => p.ref), input.work.map((p) => p.ref)), call: CallSchema.optional() }), signal).then((r) => { if (r.call) onCall?.(r.call); return r.reading; });
+export const requestVerdicts = (input: CheckRequest, signal?: AbortSignal, onCall?: (c: Call) => void) =>
+  call("/api/check", "POST", input, z.object({ verdicts: z.array(VerdictSchema), call: CallSchema.optional() }), signal).then((r) => { if (r.call) onCall?.(r.call); return r.verdicts; });
 
 /* ---------- The client's link ---------- */
 

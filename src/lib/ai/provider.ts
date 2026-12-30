@@ -1,4 +1,5 @@
 import type { z } from "zod";
+import type { Call } from "../schema";
 
 export type Tier = "reader" | "judge";
 export interface GenerateInput<T> {
@@ -7,6 +8,8 @@ export interface GenerateInput<T> {
   prompt: string;
   schema: z.ZodType<T>;
   signal: AbortSignal;
+  /** Told once, when a model has answered. */
+  onCall?: (c: Call) => void;
 }
 export interface AIProvider {
   readonly name: string;
@@ -60,14 +63,18 @@ const PATIENCE: Record<Tier, number> = { reader: 60_000, judge: 25_000 };
 /** Tries each provider in order and says which model answered. A refusal is final, so text is never shopped around. */
 export async function generateFirst<T>(list: AIProvider[], input: GenerateInput<T>): Promise<{ data: T; model: string }> {
   let last = new AIError("not_configured");
+  const started = Date.now(), tried: Call["tried"] = [];
   for (const [i, ai] of list.entries()) {
     const more = i < list.length - 1;
     const signal = more ? AbortSignal.any([input.signal, AbortSignal.timeout((ai.patience ?? PATIENCE)[input.tier])]) : input.signal;
     try {
-      return { data: await generateValid(ai, { ...input, signal }), model: ai.model(input.tier) };
+      const done = { data: await generateValid(ai, { ...input, signal }), model: ai.model(input.tier) };
+      input.onCall?.({ model: done.model, ms: Date.now() - started, tried });
+      return done;
     } catch (e) {
       last = e instanceof AIError ? e : new AIError("unavailable", String(e));
       if (last.code === "refused" || input.signal.aborted) throw last;
+      tried.push({ model: ai.model(input.tier), why: last.code });
       if (more) console.warn(`[ai] ${ai.name} failed (${last.code}), trying ${list[i + 1].name}`);
     }
   }

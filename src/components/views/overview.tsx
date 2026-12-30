@@ -9,6 +9,7 @@ import { toReview } from "@/lib/review";
 import type { Brief } from "@/lib/schema";
 import { go, replyLabel, useProject, type View } from "../project";
 import { Editable, Next, Section, StatusMark, type Mark } from "../ui";
+import { AiWork } from "./ai-work";
 import { Proof } from "./parts";
 
 const TONE = { blocked: "bg-stop-soft", assumed: "bg-ask-soft", ready: "bg-good-soft" } as const;
@@ -56,6 +57,7 @@ export function OverviewView() {
       </div>
       {ready.level !== "blocked" && ready.risks.length > 0 && <p className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 rounded-xl border border-line bg-white px-4 py-3 sm:px-6"><span>The open points are ready as text for your offer.</span><Next href="#brief/offer">Conditions for your offer</Next></p>}
       <Changes />
+      <AiWork />
     </div>
   );
 }

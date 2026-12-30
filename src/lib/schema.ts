@@ -181,6 +181,17 @@ export type ChangeRequest = z.infer<typeof ChangeRequestSchema>;
 const OwnChangeSchema = z.object({ id: z.string(), at: z.string(), ref: z.string(), what: z.string(), before: z.string(), after: z.string() });
 export type OwnChange = z.infer<typeof OwnChangeSchema>;
 
+/** One AI call that really happened: which model answered, which ones could not, and what the code did not accept. */
+const StepSchema = z.object({
+  job: z.enum(["read", "imagine", "test", "reply"]), model: z.string(), ms: z.number(),
+  tried: z.array(z.object({ model: z.string(), why: z.string() })), made: z.number().int(), stopped: z.number().int(),
+});
+export type Step = z.infer<typeof StepSchema>;
+/** What the API says about one call. The rest of a step is counted when the answer has been checked. */
+export const CallSchema = StepSchema.pick({ model: true, ms: true, tried: true });
+export type Call = z.infer<typeof CallSchema>;
+export const MAX_STEPS = 60;
+
 export const BriefSchema = z.object({
   version: z.literal(2),
   id: z.string(), title: z.string(), createdAt: z.string(), updatedAt: z.string(),
@@ -215,6 +226,9 @@ export const BriefSchema = z.object({
   versions: z.array(VersionSchema).default([]),
   requests: z.array(ChangeRequestSchema).default([]),
   log: z.array(OwnChangeSchema).default([]),
+  steps: z.array(StepSchema).default([]),
+  /** Set when the first message was taken from a chat. Counts, and the short answers that prove nothing. */
+  chat: z.object({ clients: z.array(z.string()), used: z.number().int(), others: z.number().int(), older: z.number().int(), short: z.array(z.object({ you: z.string(), client: z.string() })) }).nullable().default(null),
   /** Set on the sample that ships with the app: the day its AI results were recorded. */
   sample: z.object({ recorded: z.string(), answered: z.boolean() }).nullable().default(null),
 });
