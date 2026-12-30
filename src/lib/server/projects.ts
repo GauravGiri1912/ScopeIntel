@@ -7,7 +7,7 @@ import type { Db } from "./db";
 
 export const hash = (s: string) => createHash("sha256").update(s).digest("hex");
 export const secret = () => randomBytes(24).toString("base64url");
-const MAX_PROJECTS = 60;
+export const MAX_PROJECTS = 60;
 const LINK_DAYS = 30;
 
 export async function listProjects(db: Db, owner: string): Promise<Brief[]> {

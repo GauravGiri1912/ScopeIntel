@@ -1,182 +1,150 @@
 "use client";
-import { ExternalLink, ArrowRight, Check, FileText, FolderOpen, LoaderCircle, MessagesSquare } from "lucide-react";
+import { ArrowRight, FolderOpen, RotateCcw } from "lucide-react";
+import Image, { type StaticImageData } from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import type { Progress } from "@/lib/ai/pipeline";
-import { basicBrief } from "@/lib/basic";
-import { ApiError, requestBrief } from "@/lib/client-api";
-import { sampleProject } from "@/lib/sample";
-import { CHAT_SAMPLE, SAMPLES } from "@/lib/samples";
-import { parseChat, readTextFile, type Chat, type ChatUse } from "@/lib/chat";
-import { AnalyzeRequestSchema, MAX_REQUEST_CHARS, type Brief } from "@/lib/schema";
-import { addProject, useProjects } from "@/lib/store";
-import { ChatNote, ChatPicker } from "./chat-picker";
+import clientPage from "@/assets/client-page.webp";
+import agreed from "@/assets/story-agreed.webp";
+import round from "@/assets/story-round.webp";
+import verdict from "@/assets/story-verdict.webp";
 import { WatchDemo } from "./demo";
-import { Example } from "./example";
+import { Header } from "./header";
+import { useSample } from "./sample";
 import { Logo, StatusMark } from "./ui";
 
-export function Header({ projects }: { projects?: number }) {
-  return (
-    <header className="on-dark bg-ink text-white">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
-        <Logo dark />
-        <nav aria-label="Main" className="flex items-center gap-1 font-semibold">
-          <Link href="/about" className="hidden min-h-11 items-center rounded-lg px-3 hover:bg-white/10 sm:inline-flex">How it works</Link>
-          <Link href="/projects" className="inline-flex min-h-11 items-center rounded-lg px-3 hover:bg-white/10">Projects{!!projects && <span className="ml-2 rounded-full bg-white/15 px-2 text-sm tabular-nums">{projects}</span>}</Link>
-        </nav>
-      </div>
-    </header>
-  );
-}
+const WRAP = "mx-auto max-w-[84rem] px-4 sm:px-8";
 
 export function Landing() {
-  const router = useRouter();
-  const projects = useProjects();
-  // Until the page's code has loaded, a click would reload the page and lose the text.
-  const ready = projects !== null;
-  const [text, setText] = useState("");
-  /** A chat that still needs to know who the client is, and what was taken from it after that. */
-  const [chat, setChat] = useState<Chat | null>(null);
-  const [use, setUse] = useState<ChatUse | null>(null);
-  const [help, setHelp] = useState(false);
-  const write = (t: string) => { setChat(parseChat(t)); setUse(null); setText(t); setError(null); };
-  const [busy, setBusy] = useState(false);
-  const [opening, setOpening] = useState(false);
-  const [steps, setSteps] = useState<Progress[]>([]);
-  const [error, setError] = useState<{ message: string; offerBasic: boolean } | null>(null);
-  const abort = useRef<AbortController | null>(null);
-  const box = useRef<HTMLTextAreaElement>(null);
-  const file = useRef<HTMLInputElement>(null);
-  useEffect(() => () => abort.current?.abort(), []);
-
-  const valid = () => {
-    if (chat) { setError({ message: "Choose who your client is first.", offerBasic: false }); return false; }
-    const r = AnalyzeRequestSchema.safeParse({ request: text });
-    if (r.success) return true;
-    setError({ message: r.error.issues[0].message, offerBasic: false });
-    box.current?.focus();
-    return false;
-  };
-  const openSample = async () => {
-    const mine = projects?.find((b) => b.sample);
-    if (mine) return router.push(`/p/${mine.id}`);
-    setOpening(true);
-    try { open(await sampleProject()); } catch { setOpening(false); setError({ message: "The sample could not be opened. Please try again.", offerBasic: false }); }
-  };
-  const open = (made: Brief) => { const b = use && !made.sample ? { ...made, chat: use } : made; addProject(b); router.push(`/p/${b.id}`); };
-  async function run() {
-    if (busy || !valid()) return;
-    setError(null); setSteps([]); setBusy(true);
-    scrollTo({ top: 0 });
-    const c = (abort.current = new AbortController());
-    try {
-      open(await requestBrief(text, c.signal, (p) => setSteps((s) => [...s, p])));
-    } catch (e) {
-      if (!c.signal.aborted) {
-        const known = e instanceof ApiError;
-        setError({ message: known ? e.message : "Something went wrong. Please try again.", offerBasic: !known || e.code !== "bad_request" });
-      }
-      setBusy(false);
-    }
-  }
-  async function pick(f: File | undefined) {
-    if (!f) return;
-    const t = await readTextFile(f);
-    if (t === null) return setError({ message: "Choose a WhatsApp export (.zip or .txt) or a plain text file (.txt, .md, .eml or .csv) under 5 MB. For other documents, copy the text and paste it.", offerBasic: false });
-    write(t);
-    // A long chat is only shown after the client has been picked.
-    if (parseChat(t)) setText(""); else setText(t.slice(0, MAX_REQUEST_CHARS + 1));
-  }
-
   return (
-    <>
-      <Header projects={projects?.length} />
-      <main id="main">
-        <div className="on-dark bg-ink text-white">
-          <div className="mx-auto max-w-6xl px-4 pt-8 pb-14 sm:px-6 sm:pt-14 sm:pb-20">
-            {busy ? <Working steps={steps} text={text} onCancel={() => { abort.current?.abort(); setBusy(false); }} /> : (
-              <div className="grid items-center gap-9 lg:grid-cols-[1fr_1.05fr] lg:gap-14">
-                <div>
-                  <h1 className="text-[2.6rem] leading-[1.02] font-extrabold sm:text-6xl">Try the project before you build it</h1>
-                  <p className="mt-5 max-w-lg text-lg text-white/85">For freelancers and small teams who must price a project from a short message. ScopeIntel finds what nobody has decided, gets the answers from your client, and writes a brief you can price.</p>
-                  <div className="mt-7 flex flex-wrap items-center gap-3"><button type="button" disabled={!ready || opening} onClick={() => void openSample()} className="btn border border-white/50 hover:bg-white/10"><FolderOpen size={18} aria-hidden="true" />{opening ? "Opening" : "Open a sample project"}</button><WatchDemo /></div>
-                  <p className="mt-2 text-sm text-white/80">The sample opens at once. It is a recorded real example, no typing needed.</p>
-                </div>
-                <div className="min-w-0">
-                  <form onSubmit={(e) => { e.preventDefault(); void run(); }} className="rounded-2xl bg-white p-4 text-ink shadow-2xl sm:p-5">
-                    <div className="flex flex-wrap items-center justify-between gap-2"><label htmlFor="request" className="font-semibold">Your client’s message</label>
-                      <button type="button" disabled={!ready} aria-expanded={help} onClick={() => setHelp(!help)} className="btn-line min-h-10 px-3 text-[0.9375rem]"><MessagesSquare size={17} aria-hidden="true" />Paste or import a WhatsApp chat</button></div>
-                    {help && !chat && !use && <div data-testid="chat-help" className="mt-2 rounded-xl bg-ask-soft px-4 py-3 text-[0.9375rem]">
-                      <p className="font-semibold">WhatsApp does not let websites read your chats, so you bring the chat here.</p>
-                      <ol className="mt-1.5 list-decimal space-y-0.5 pl-5"><li>On a computer, open the chat in WhatsApp Web.</li><li>Select the messages and copy them.</li><li>Paste them in the box below. Only your client’s words are used.</li></ol>
-                      <div className="mt-2.5 flex flex-wrap gap-2"><a href="https://web.whatsapp.com" target="_blank" rel="noopener noreferrer" className="btn-main">Open WhatsApp Web<ExternalLink size={17} aria-hidden="true" /></a><button type="button" className="btn-line" onClick={() => write(CHAT_SAMPLE)}>Try an example chat</button></div>
-                      <p className="mt-3 border-t border-line pt-3">On a phone, or for a long chat: in WhatsApp choose <b className="font-semibold">Export chat</b>, then <b className="font-semibold">Without media</b>.</p>
-                      <button type="button" className="btn-quiet -ml-2 min-h-11" onClick={() => file.current?.click()}><FileText size={17} aria-hidden="true" />Choose exported file</button></div>}
-                    <textarea id="request" ref={box} value={text} disabled={!ready} onChange={(e) => { if (use && e.target.value) { setText(e.target.value); setError(null); } else write(e.target.value); }}
-                      onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) void run(); }}
-                      placeholder="Paste the email, WhatsApp chat or notes, exactly as the client wrote them" aria-describedby="request-help" aria-invalid={!!error && !error.offerBasic}
-                      className="field mt-2 block h-44 resize-y leading-relaxed sm:h-52" />
-                    {chat && <ChatPicker key={chat.people.map((p) => p.name + p.count).join()} chat={chat} onUse={(t, u) => { setText(t); setUse(u); setChat(null); setError(null); }} onNot={() => { setChat(null); if (!text) setText(chat.messages.map((m) => m.text).join("\n").slice(0, MAX_REQUEST_CHARS)); setError(null); }} />}
-                    {use && <div className="mt-3 rounded-xl bg-good-soft px-4 py-3"><ChatNote use={use} /></div>}
-                    <div className="mt-3 flex flex-wrap items-center gap-2">
-                      <button type="submit" disabled={!ready} className="btn-mark flex-1 px-6 sm:flex-none">Test this project<ArrowRight size={18} aria-hidden="true" /></button>
-                      <button type="button" disabled={!ready} onClick={() => file.current?.click()} className="btn-quiet min-h-11"><FileText size={18} aria-hidden="true" />Open a file</button>
-                      <input ref={file} type="file" accept=".txt,.md,.eml,.csv,.zip,text/plain,application/zip" aria-label="Chat or text file" hidden onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ""; }} />
-                      <span id="request-help" className={`ml-auto text-sm tabular-nums ${text.length > MAX_REQUEST_CHARS ? "font-bold text-stop" : "text-muted"}`}>{text.length > 1000 && `${text.length.toLocaleString("en-IN")} of ${MAX_REQUEST_CHARS.toLocaleString("en-IN")}`}</span>
-                    </div>
-                    {error && (
-                      <div role="alert" className="mt-3 rounded-xl bg-stop-soft px-4 py-3">
-                        <p className="font-semibold">{error.message}</p>
-                        {error.offerBasic && <>
-                          <p className="mt-1 text-[0.9375rem]">Your text is still here. Basic mode needs no AI: fixed rules find vague words, contradictions and missing decisions, and add a few common situations.</p>
-                          <div className="mt-3 flex flex-wrap gap-2"><button type="button" className="btn-main" onClick={() => void run()}>Try again</button><button type="button" className="btn-line" onClick={() => { if (valid()) open(basicBrief(text)); }}>Continue in Basic mode</button></div>
-                        </>}
-                      </div>
-                    )}
-                    <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line pt-4"><span className="text-[0.9375rem] text-soft">No message at hand?</span>
-                      {SAMPLES.map((s) => <button key={s.id} type="button" disabled={!ready} onClick={() => { write(s.text); box.current?.focus(); }} className="min-h-10 rounded-lg bg-canvas px-3 text-[0.9375rem] font-semibold hover:bg-line">{s.label}</button>)}</div>
-                  </form>
-                  <p className="mt-3 px-1 text-sm text-white/80">Remove names and private details first. The text goes to Google Gemini, or to Groq when Gemini is busy. Google may use it to improve its products. <Link href="/about#privacy" className="font-semibold underline underline-offset-2">More on privacy</Link></p>
-                </div>
-              </div>)}
+    <><Header />
+      <main id="main"><Hero /><Story /><Trust /><Tour /><Close /></main>
+      <Footer /></>
+  );
+}
+
+function Hero() {
+  const sample = useSample();
+  return (
+    <section className="on-dark ruled relative overflow-clip bg-ink pb-16 text-white lg:pb-28">
+      <div className={WRAP}>
+        <h1 className="rise pt-10 text-[clamp(3.1rem,10.2vw,9.4rem)] leading-[.9] font-extrabold tracking-[-0.035em] sm:pt-14">Try the project before you build it</h1>
+        <div className="mt-9 grid gap-10 lg:mt-12 lg:grid-cols-[minmax(0,.82fr)_minmax(0,1.18fr)] lg:gap-16">
+          <div className="lg:pt-4">
+            <p className="max-w-md text-xl leading-relaxed text-white/85">Your client sends a short message and wants a price. ScopeIntel finds what nobody has decided yet, gets the answers, and gives you a brief you can price.</p>
+            <div className="mt-8 flex flex-wrap items-center gap-3"><Link href="/new" className="btn-mark min-h-13 px-6 text-lg">Test a client message<ArrowRight size={20} aria-hidden="true" /></Link><WatchDemo /></div>
+            <button type="button" disabled={!sample.ready} onClick={sample.open} className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-lg font-semibold text-white/90 underline decoration-white/40 underline-offset-4 hover:decoration-white"><FolderOpen size={18} aria-hidden="true" />{sample.opening ? "Opening" : "Open a sample project"}</button>
+            {sample.failed && <p role="alert" className="mt-1">The sample could not be opened. Please try again.</p>}
+            <p className="mt-6 max-w-sm text-[0.9375rem] text-white/75">For freelancers and small teams. Free, and no account needed to try it.</p>
           </div>
+          <Stage />
         </div>
-        {!busy && <Example />}
-      </main>
-    </>
+      </div>
+    </section>
   );
 }
 
-/** Shows only steps that have really finished, and the situations as soon as the AI has written them. */
-function Working({ steps, text, onCancel }: { steps: Progress[]; text: string; onCancel: () => void }) {
-  const [seconds, setSeconds] = useState(0);
-  useEffect(() => { const t = setInterval(() => setSeconds((s) => s + 1), 1000); return () => clearInterval(t); }, []);
-  const read = steps.find((s) => s.type === "read");
-  const scenes = steps.find((s) => s.type === "imagined");
-  const tested = steps.find((s) => s.type === "tested");
-  const skipped = (step: string) => steps.some((s) => s.type === "skipped" && s.step === step);
-  const rows: [string, string, boolean][] = [
-    ["Reading what the client asked for", read ? `${read.asked} points found, ${read.confirmed} proved by the client’s words${read.conflicts ? `, ${read.conflicts} ${read.conflicts === 1 ? "contradiction" : "contradictions"}` : ""}` : "Every point needs an exact quote", !!read],
-    ["Imagining the first month in use", scenes ? `${scenes.scenes.length} everyday moments chosen` : skipped("imagined") ? "The AI could not finish this, so common situations are used" : "Cancelling, running out, who does the work, who is allowed in", !!scenes || skipped("imagined")],
-    ["Testing each moment against the message", tested ? `${tested.settled} answered, ${tested.open} open` : skipped("tested") ? "The AI could not finish this, so every moment stays open" : "No quote from the client, no pass", !!tested || skipped("tested")],
-  ];
+/** Written by the team, and labelled as an example. The real tool never uses these lines. */
+const MOMENTS = [
+  { scene: "A customer cancels the night before.", ask: "Do they get their money back?", options: ["Yes, all of it", "They can change the date", "No"] },
+  { scene: "The last cake sells at four o’clock.", ask: "How do people online know?", options: ["It shows as sold out", "They call us"] },
+  { scene: "The Diwali menu is ready.", ask: "Who puts it online?", options: ["We do it ourselves", "You do it, for a fee"] },
+];
+/** The product's idea in one minute: the visitor plays the client. */
+function Stage() {
+  const [said, setSaid] = useState<(string | null)[]>([null, null, null]);
+  const left = said.filter((x) => !x).length, at = said.findIndex((x) => !x);
+  const first = useRef<HTMLButtonElement>(null), again = useRef<HTMLButtonElement>(null), touched = useRef(false);
+  // The tapped button disappears, so the focus moves on with the visitor.
+  useEffect(() => { if (touched.current) (left ? first : again).current?.focus({ preventScroll: true }); }, [left]);
+  const answer = (i: number, o: string | null) => { touched.current = true; setSaid((s) => s.map((x, k) => (k === i ? o : x))); };
   return (
-    <div className="grid gap-10 lg:grid-cols-2 lg:gap-14">
-      <div>
-        <h1 className="text-4xl font-extrabold sm:text-5xl">Walking through your client’s project</h1>
-        <p className="mt-3 text-white/85">Usually 15 to 30 seconds. <span className="tabular-nums" aria-hidden="true">{seconds}s so far.</span></p>
-        <ol className="mt-8 space-y-5" aria-live="polite">{rows.map(([title, detail, done]) => (
-          <li key={title} className="flex gap-3.5">
-            <span className={`mt-0.5 grid size-7 shrink-0 place-items-center rounded-full ${done ? "pop bg-mint text-ink" : "bg-white/15"}`}>{done ? <Check size={17} strokeWidth={3} aria-label="Done" /> : <LoaderCircle size={17} className="animate-spin" aria-label="Working" />}</span>
-            <span><b className="block text-lg font-semibold">{title}</b><span className="text-white/80">{detail}</span></span>
-          </li>))}</ol>
-        <button type="button" onClick={onCancel} className="btn mt-8 border border-white/40 hover:bg-white/10">Cancel</button>
-      </div>
-      <div className="self-start rounded-2xl bg-white p-5 text-ink sm:p-6">
-        {scenes ? <><p className="font-semibold">Imagine it is live</p><ul className="mt-3 divide-y divide-line">{scenes.scenes.map((s, i) => <li key={s} style={{ animationDelay: `${i * 130}ms` }} className="rise flex gap-3 py-3 font-display text-lg leading-snug font-semibold"><StatusMark kind="missing" label="Not tested yet" />{s}</li>)}</ul></>
-          : <><p className="font-semibold">The message</p><p className="mt-2 line-clamp-[10] leading-relaxed whitespace-pre-wrap text-soft">{text}</p></>}
-      </div>
-    </div>
+    <section aria-label="Try it: you are the client" className="light rise overflow-hidden rounded-[22px] bg-white text-ink shadow-[0_40px_90px_-30px_rgb(0_0_0/.65)]" style={{ animationDelay: "120ms" }}>
+      <div className="px-5 pt-5 sm:px-8 sm:pt-7"><p className="text-[0.9375rem] text-muted">An example we wrote. A client’s message:</p>
+        <p className="mt-2 font-display text-[1.45rem] leading-snug font-semibold sm:text-[1.8rem]">We need a website for our bakery. <span className="said swipe [animation-delay:.7s]">Customers can order cakes online.</span> Opening on 14 March.</p></div>
+      <div className="mt-6 border-t border-line px-5 pt-5 pb-2 sm:px-8"><h2 className="text-lg font-bold">Perfectly clear. Now live with it for a month.</h2>
+        <ol className="mt-1 divide-y divide-line">{MOMENTS.map((m, i) => (
+          <li key={m.scene} style={{ animationDelay: `${1150 + i * 240}ms` }} className="rise flex gap-3.5 py-4"><StatusMark key={said[i] ? "y" : "n"} pop={!!said[i]} kind={said[i] ? "confirmed" : "unclear"} size={26} />
+            <div className="min-w-0 flex-1 sm:flex sm:flex-wrap sm:items-baseline sm:justify-between sm:gap-x-6"><p className="text-[1.0625rem]"><b className="font-semibold">{m.scene}</b> {m.ask}</p>
+              {said[i] && <p className="mt-1.5 sm:mt-0"><span className="said swipe font-semibold">{said[i]}</span></p>}
+              {i === at && <div className="rise mt-3 flex w-full flex-wrap gap-2">{m.options.map((o, k) => <button key={o} ref={k ? undefined : first} type="button" onClick={() => answer(i, o)} className="min-h-11 rounded-ctl bg-ask-soft px-4 font-semibold text-ask transition-colors hover:bg-ask hover:text-white">{o}</button>)}</div>}</div></li>))}</ol></div>
+      <div aria-live="polite" className={`flex min-h-18 flex-wrap items-center gap-x-4 gap-y-1 px-5 py-4 transition-colors duration-500 sm:px-8 ${left ? "bg-stop-soft" : "bg-mint"}`}><p className="font-display text-xl font-bold sm:text-2xl">{left ? "Not safe to price yet" : "Now you can price it"}</p><p className="text-soft">{left === 3 ? "You are the client. Tap an answer." : left ? `${left} still open` : "Three taps, before the work began."}</p>
+        {left < 3 && <button ref={again} type="button" className="btn-quiet ml-auto min-h-11 text-ink" onClick={() => { touched.current = true; setSaid([null, null, null]); }}><RotateCcw size={16} aria-hidden="true" />Start over</button>}</div>
+    </section>
   );
 }
+
+const STORY: { title: string; text: string; pic: StaticImageData; alt: string; phone?: boolean }[] = [
+  { title: "It lives with the project first", text: "ScopeIntel walks through ordinary days after launch: a cancelled order, an empty shelf, a new price. A moment passes only when your client’s own words settle it.", pic: verdict, alt: "The sample project after the first message: Not safe to price yet, with the everyday situations nobody has decided." },
+  { title: "Your client taps a few answers", text: "You pick the questions and send one link yourself, for example on WhatsApp. It opens on any phone, in English or Hindi, without an account.", pic: clientPage, phone: true, alt: "The client’s page on a phone. The first question asks if around ₹60,000 is a firm limit, with answers to tap." },
+  { title: "A change shows what else it touches", text: "The opening moved? The deadline opens again, together with every line that depends on it. Nothing enters the brief until you accept it.", pic: round, alt: "The client’s answers in the sample project. The deadline changed, and the lines it touches are listed below it." },
+  { title: "You both say yes to one version", text: "Scope, open points and your price in one brief, with your client’s name under it. Every later wish is compared with that version.", pic: agreed, alt: "The brief of the sample project, with a field for the price and a button that asks the client to agree." },
+];
+const Picture = ({ s, eager }: { s: (typeof STORY)[number]; eager?: boolean }) => (
+  <div className={`flex aspect-[5/4] items-end justify-center overflow-hidden rounded-[22px] bg-ink ${s.phone ? "px-6 pt-8" : "p-[4.5%]"}`}><Image src={s.pic} alt={s.alt} loading={eager ? "eager" : "lazy"} sizes={s.phone ? "340px" : "(min-width: 1024px) 760px, 100vw"} className={s.phone ? "max-h-none w-[min(21rem,78%)] self-start rounded-t-[26px] ring-8 ring-white/12" : "h-full w-full rounded-xl object-cover object-left-top"} /></div>
+);
+function Story() {
+  const [on, setOn] = useState(0);
+  const items = useRef<(HTMLLIElement | null)[]>([]);
+  useEffect(() => {
+    const seen = new IntersectionObserver((all) => { for (const e of all) if (e.isIntersecting) setOn(Number((e.target as HTMLElement).dataset.i)); }, { rootMargin: "-45% 0px -45% 0px" });
+    items.current.forEach((x) => x && seen.observe(x));
+    return () => seen.disconnect();
+  }, []);
+  return (
+    <section aria-labelledby="story-title" className={`${WRAP} pt-20 pb-20 sm:pt-32 lg:pb-8`}>
+      <h2 id="story-title" className="max-w-4xl text-[clamp(2.3rem,5.4vw,4.6rem)] leading-[.98] font-extrabold tracking-[-0.025em]">From one short message to a price you can stand behind</h2>
+      <p className="mt-5 text-lg text-soft">All pictures are from the sample project in this app.</p>
+      <div className="mt-12 lg:grid lg:grid-cols-[minmax(0,.7fr)_minmax(0,1.3fr)] lg:gap-20">
+        <ol className="space-y-16 lg:space-y-0">{STORY.map((s, i) => (
+          <li key={s.title} data-i={i} ref={(e) => { items.current[i] = e; }} className="flex flex-col justify-center lg:min-h-[74vh]"><div className={`border-l-4 pl-6 transition-colors duration-500 ${on === i ? "lg:border-ink" : "lg:border-line lg:text-soft"} border-ink`}><h3 className="text-[1.75rem] font-bold sm:text-4xl">{s.title}</h3><p className="mt-3 max-w-md text-lg text-soft">{s.text}</p></div>
+            <div className="mt-7 lg:hidden"><Picture s={s} /></div></li>))}</ol>
+        <div className="max-lg:hidden"><div className="sticky top-[max(1.5rem,calc(50vh-20rem))] mt-[calc(37vh-20rem)] grid">{STORY.map((s, i) => <div key={s.title} aria-hidden={on !== i} className={`col-start-1 row-start-1 transition-[opacity,transform] duration-500 ${on === i ? "" : "translate-y-3 opacity-0"}`}><Picture s={s} eager={i === 0} /></div>)}</div></div>
+      </div>
+    </section>
+  );
+}
+
+/** What the gate in src/lib/gate.ts really does with these lines. A unit test holds the table to it. */
+const REFUSED: { ai: string; pre?: string; quote: string; post?: string; result: string; kind: "unclear" | "confirmed" }[] = [
+  { ai: "The budget is ₹60,000", pre: "Budget is ", quote: "around ₹60,000", post: ".", result: "Stays a question. “Around” is not a limit.", kind: "unclear" },
+  { ai: "Customers pay on the site", pre: "We ", quote: "don’t need payments", post: " on the site.", result: "The client’s own words are shown, with the “not”.", kind: "confirmed" },
+  { ai: "Ready by the end of March", quote: "Opening on 14 March", post: ".", result: "Needs proof. Without the client’s words, it is refused.", kind: "unclear" },
+];
+function Trust() {
+  return (
+    <section aria-labelledby="trust-title" className="bg-white"><div className={`${WRAP} grid gap-12 py-20 sm:py-32 lg:grid-cols-[minmax(0,.9fr)_minmax(0,1.1fr)] lg:gap-20`}>
+      <div><h2 id="trust-title" className="text-[clamp(2.3rem,5vw,4.2rem)] leading-[.98] font-extrabold tracking-[-0.025em]">AI suggests.<br />Code checks.<br />Your client decides.</h2>
+        <p className="mt-6 max-w-md text-lg text-soft">An AI that sounds sure is a risk when money depends on it. So no AI claim is shown as agreed until plain code has found your client’s exact words for it.</p>
+        <Link href="/about" className="mt-6 inline-flex min-h-11 items-center gap-2 font-semibold underline decoration-line-2 underline-offset-4 hover:decoration-ink">See all five checks<ArrowRight size={18} aria-hidden="true" /></Link></div>
+      <div className="lg:pt-3"><p className="text-soft">Three examples we wrote:</p>
+        <ul className="mt-3 divide-y divide-line border-y border-line">{REFUSED.map((r) => <li key={r.ai} className="grid gap-x-8 gap-y-2.5 py-6 sm:grid-cols-2"><p className="text-soft"><span className="block text-sm text-muted">AI claims</span><span className="font-display text-xl font-semibold">{r.ai}</span></p><p><span className="block text-sm text-muted">Client wrote</span><span className="font-display text-xl font-semibold">{r.pre}<span className="said">{r.quote}</span>{r.post}</span></p><p className="flex items-center gap-2.5 font-semibold sm:col-span-2"><StatusMark kind={r.kind} size={22} />{r.result}</p></li>)}</ul></div>
+    </div></section>
+  );
+}
+
+const STEPS = [
+  ["Open the sample project", "A real AI run on a bakery’s message, recorded and labelled. It opens at once."],
+  ["See why it is not safe to price", "Open Test for the everyday situations. Click a yellow quote to find it in the message."],
+  ["Bring in the client’s answers", "Press “Skip to the client’s answers”, or make a link and answer it yourself on your phone."],
+  ["Accept, then open the brief", "One date has changed. See what it touches, then compare before and after."],
+];
+/** For judges and anyone else with five minutes. */
+function Tour() {
+  const sample = useSample();
+  return (
+    <section id="tour" aria-labelledby="tour-title" className="on-dark bg-ink text-white"><div className={`${WRAP} py-20 sm:py-28`}>
+      <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-6"><h2 id="tour-title" className="max-w-2xl text-[clamp(2.3rem,5vw,4.2rem)] leading-[.98] font-extrabold tracking-[-0.025em]">See all of it in four steps</h2><div className="flex flex-wrap gap-3"><button type="button" disabled={!sample.ready} onClick={sample.open} className="btn-mark min-h-13 px-6 text-lg">{sample.opening ? "Opening" : "Start the tour"}<ArrowRight size={20} aria-hidden="true" /></button></div></div>
+      <ol className="mt-12 grid gap-x-8 gap-y-9 sm:grid-cols-2 lg:grid-cols-4">{STEPS.map(([t, d], i) => <li key={t} className="border-t-2 border-white/30 pt-5"><span aria-hidden="true" className="font-display text-5xl font-extrabold text-peri tabular-nums">{i + 1}</span><h3 className="mt-4 text-xl font-bold">{t}</h3><p className="mt-2 text-white/80">{d}</p></li>)}</ol>
+      <p className="mt-10 text-white/75">No account, no key and no typing. If the AI service is busy, the tour still works.</p>
+    </div></section>
+  );
+}
+
+const Close = () => (
+  <section aria-labelledby="close-title" className={`${WRAP} py-24 sm:py-36`}><h2 id="close-title" className="max-w-5xl text-[clamp(2.6rem,7.4vw,6.6rem)] leading-[.94] font-extrabold tracking-[-0.03em]">What did your client forget to say?</h2>
+    <div className="mt-9 flex flex-wrap items-center gap-x-6 gap-y-3"><Link href="/new" className="btn-main min-h-13 px-6 text-lg">Paste the message<ArrowRight size={20} aria-hidden="true" /></Link><Link href="/signup" className="inline-flex min-h-11 items-center font-semibold underline decoration-line-2 underline-offset-4 hover:decoration-ink">Create an account</Link></div></section>
+);
+const Footer = () => (
+  <footer className="border-t border-line bg-white"><div className={`${WRAP} flex flex-wrap items-center justify-between gap-x-10 gap-y-5 py-9`}><div><Logo /><p className="mt-2 text-[0.9375rem] text-soft">Made by team hg6962250 for the HackTheFuture hackathon.</p></div>
+    <nav aria-label="Footer" className="flex flex-wrap gap-x-6 font-semibold">{[["/about", "How it works"], ["/about#privacy", "Your data"], ["/projects", "Projects"], ["/login", "Sign in"]].map(([h, t]) => <Link key={h} href={h} className="inline-flex min-h-11 items-center hover:underline">{t}</Link>)}</nav></div></footer>
+);

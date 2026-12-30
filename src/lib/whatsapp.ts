@@ -50,6 +50,7 @@ export const onlyHere = (host: string) => /^(?:localhost(?::\d+)?$|\[?::1|(?:127
 const KEY = "scopeintel:whatsapp:v1";
 export interface Remembered { client: string; name: string; /** The user's own number, and whether the client's page may show it. */ mine: string; show: boolean }
 const NONE: Remembered = { client: "", name: "", mine: "", show: false };
+export const forgetAll = () => { try { localStorage.removeItem(KEY); } catch { /* blocked */ } };
 const all = (): Record<string, Partial<Remembered>> => { try { const x: unknown = JSON.parse(localStorage.getItem(KEY) ?? "{}"); return x && typeof x === "object" ? (x as Record<string, Partial<Remembered>>) : {}; } catch { return {}; } };
 export const remembered = (project: string): Remembered => ({ ...NONE, ...all()[project] });
 export function remember(project: string, p: Partial<Remembered>) {

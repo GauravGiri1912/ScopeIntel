@@ -73,7 +73,7 @@ export function SampleNote() {
       <p className="min-w-0 flex-1 basis-80 text-[0.9375rem]"><b>Sample project, not live AI.</b> Our team wrote the client’s message{answered ? " and answers" : ""}. The AI results are from a real run on {recordedOn(b)}.<span className="max-sm:hidden"> Anything you send or test from here uses the live app.</span></p>
       <div className="flex flex-wrap gap-2">
         {!b.replies.length && !b.share ? <button type="button" className="btn-line" disabled={busy} onClick={() => void load(true)}>Skip to the client’s answers</button> : <button type="button" className="btn-line" disabled={busy} onClick={() => void load(false)}>Start the sample again</button>}
-        <Link href="/" className="btn-quiet min-h-11 max-sm:hidden">Test your own message</Link></div>
+        <Link href="/new" className="btn-quiet min-h-11 max-sm:hidden">Test your own message</Link></div>
     </section>
   );
 }

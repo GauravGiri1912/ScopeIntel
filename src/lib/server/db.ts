@@ -17,6 +17,12 @@ const SCHEMA = [
     page jsonb not null, status text not null default 'waiting' check (status in ('waiting', 'answered', 'closed')),
     answers jsonb, created_at timestamptz not null default now(), expires_at timestamptz not null, answered_at timestamptz)`,
   `create index if not exists shares_project on shares (project_id, created_at desc)`,
+  `create table if not exists users (
+    id text primary key, email text not null unique, name text not null, password text not null, recovery text not null,
+    created_at timestamptz not null default now())`,
+  `create table if not exists sessions (
+    token_hash text primary key, user_id text not null references users (id) on delete cascade, expires_at timestamptz not null)`,
+  `create index if not exists sessions_user on sessions (user_id)`,
   `create table if not exists usage_limits (key text primary key, hits int not null, resets_at timestamptz not null)`,
 ];
 

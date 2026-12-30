@@ -55,6 +55,9 @@ button:not(:disabled), summary, label:has(input) { cursor: pointer; }
 .grow-wrap > textarea:hover { border-color: var(--color-line); background: #fff; }
 .grow-wrap > textarea:focus { border-color: var(--color-ink); background: #fff; outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-ink) 14%, transparent); }
 
+/* Faint lines of a writing pad behind the first screen. */
+.ruled { background-image: repeating-linear-gradient(to bottom, transparent 0 47px, rgb(255 255 255 / .045) 47px 48px); }
+
 /* The highlighter. */
 mark { color: inherit; background: var(--color-marker-soft); border-radius: 3px; padding-block: 1px; }
 mark[data-tone="confirmed"] { background: var(--color-marker); }

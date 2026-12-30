@@ -8,7 +8,7 @@ const recorded = (name: string) => readFileSync(`tests/e2e/fixtures/${name}`, "u
 async function open(page: Page) {
   const id = randomUUID();
   await page.route("**/api/analyze", (r) => r.fulfill({ contentType: "application/x-ndjson", body: recorded("analyze.ndjson").replace(/("brief":\{"version":2,"id":")[^"]+/, `$1${id}`) }));
-  await page.goto("/");
+  await page.goto("/new");
   await page.getByRole("button", { name: "Bakery website" }).click();
   await page.getByRole("button", { name: "Test this project" }).click();
   await expect(page.getByTestId("verdict")).toBeVisible();
@@ -155,7 +155,7 @@ test("an edit during a slow first save still belongs to the same person", async 
 test("the sample opens without AI, says what is recorded, and reaches a brief", async ({ page }) => {
   let ai = 0;
   page.on("request", (r) => { if (/\/api\/(analyze|reply|check)$/.test(r.url())) ai++; });
-  await page.goto("/");
+  await page.goto("/new");
   await page.getByRole("button", { name: "Open a sample project" }).click();
   const note = page.getByTestId("sample-note");
   await expect(note).toContainText("not live AI");
@@ -177,7 +177,7 @@ test("the sample opens without AI, says what is recorded, and reaches a brief", 
   await expect(page.getByTestId("paper"), "a printed sample is labelled too").toContainText("Sample project. The AI results were recorded on");
   await note.getByRole("button", { name: "Start the sample again" }).click();
   await expect(page.getByTestId("verdict")).toHaveAttribute("data-level", "blocked");
-  await page.goto("/");
+  await page.goto("/new");
   await page.getByRole("button", { name: "Open a sample project" }).click();
   await expect(note).toBeVisible();
   await page.goto("/projects");
@@ -193,7 +193,7 @@ test("the sample opens without AI, says what is recorded, and reaches a brief", 
 
 /** A project with its first round of answers accepted, made from the recorded sample, so no AI is needed. */
 async function answered(page: Page) {
-  await page.goto("/");
+  await page.goto("/new");
   await page.getByRole("button", { name: "Open a sample project" }).click();
   await page.getByTestId("sample-note").getByRole("button", { name: "Skip to the client’s answers" }).click();
   await acceptAll(page);
@@ -295,7 +295,7 @@ test("the client agrees to a version by link, and a late wish becomes extra work
 });
 
 test("an agreement waits for the review, can be closed, and can be recorded by hand", async ({ page, browser }) => {
-  await page.goto("/");
+  await page.goto("/new");
   await page.getByRole("button", { name: "Open a sample project" }).click();
   await page.getByTestId("sample-note").getByRole("button", { name: "Skip to the client’s answers" }).click();
   await expect(page.getByTestId("round")).toBeVisible();
@@ -353,7 +353,7 @@ test("own changes are in the history, and a backup brings a lost project back", 
 test("from a WhatsApp chat, only the client’s words are sent and can prove something", async ({ page }) => {
   let sent = "";
   page.on("request", (r) => { if (r.url().endsWith("/api/analyze")) sent = r.postDataJSON().request; });
-  await page.goto("/");
+  await page.goto("/new");
   await page.getByRole("button", { name: "Paste or import a WhatsApp chat" }).click();
   const web = page.getByRole("link", { name: "Open WhatsApp Web" });
   await expect(web).toHaveAttribute("href", "https://web.whatsapp.com");
@@ -516,7 +516,7 @@ test("without AI, our own questions are still in Hindi and the rest is honestly 
 });
 
 test("a chat file can be opened, and other files are refused", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/new");
   await expect(page.getByRole("button", { name: "Test this project" })).toBeEnabled();
   const input = page.locator('input[type="file"]');
   await input.setInputFiles({ name: "photo.zip", mimeType: "application/zip", buffer: Buffer.from("no zip") });
@@ -529,7 +529,7 @@ test("a chat file can be opened, and other files are refused", async ({ page }) 
 
 test("the AI’s steps are shown with what the code stopped", async ({ page }) => {
   await page.route("**/api/analyze", (r) => r.fulfill({ contentType: "application/x-ndjson", body: recorded("analyze.ndjson").split("\n").map((l) => { if (!l.startsWith('{"type":"done"')) return l; const x = JSON.parse(l); x.brief.id = randomUUID(); x.brief.steps = [{ job: "read", model: "backup-model", ms: 2100, made: 27, stopped: 4, tried: [{ model: "first-model", why: "rate_limited" }] }]; return JSON.stringify(x); }).join("\n") }));
-  await page.goto("/");
+  await page.goto("/new");
   await page.getByRole("button", { name: "Bakery website" }).click();
   await page.getByRole("button", { name: "Test this project" }).click();
   await page.locator("#ai-work summary").first().click();
@@ -541,7 +541,7 @@ test("the AI’s steps are shown with what the code stopped", async ({ page }) =
 });
 
 test("the demo video opens, can be played with captions, and closes", async ({ page, request }) => {
-  await page.goto("/");
+  await page.goto("/new");
   await page.getByRole("button", { name: "Watch the demo" }).click();
   const demo = page.getByRole("dialog", { name: "Demo video" });
   await expect(demo.locator("video")).toBeVisible();
@@ -633,7 +633,7 @@ test("the user decides what is asked, and the client sees only that", async ({ p
 });
 
 test("empty input and a real AI failure are explained, and Basic mode works without AI", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/new");
   await page.getByRole("button", { name: "Test this project" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "message first" })).toBeVisible();
   await page.getByRole("button", { name: "Conflicting request" }).click();
@@ -651,7 +651,7 @@ test("empty input and a real AI failure are explained, and Basic mode works with
 
 test("a broken server answer never becomes a project", async ({ page }) => {
   await page.route("**/api/analyze", (r) => r.fulfill({ contentType: "application/x-ndjson", body: '{"type":"done","brief":{"version":2,"title":"x"}}\n' }));
-  await page.goto("/");
+  await page.goto("/new");
   await page.getByRole("button", { name: "One vague line" }).click();
   await page.getByRole("button", { name: "Test this project" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "could not read" })).toBeVisible();
@@ -679,7 +679,7 @@ async function sound(page: Page, name: string) {
   expect.soft(violations.map((v) => `${v.id}: ${v.nodes.slice(0, 3).map((n) => n.target).join(" | ")}`), name).toEqual([]);
 }
 test("public pages have no accessibility errors or sideways scrolling", async ({ page }) => {
-  for (const path of ["/", "/about", "/projects", "/no-such-page", "/c/this-link-does-not-exist-at-all"]) { await page.goto(path); await sound(page, path); }
+  for (const path of ["/", "/new", "/login", "/signup", "/reset", "/account", "/about", "/projects", "/no-such-page", "/c/this-link-does-not-exist-at-all"]) { await page.goto(path); await sound(page, path); }
 });
 test("project and client pages have no accessibility errors or sideways scrolling", async ({ page }) => {
   await open(page);

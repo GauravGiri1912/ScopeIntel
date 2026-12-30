@@ -13,7 +13,7 @@ page.on("response", async (r) => { const m = /\/api\/(analyze|reply|check)$/.exe
 const shot = (name, p = page, full = true) => p.screenshot({ path: `${out}/${name}.png`, fullPage: full });
 const tab = async (name) => { await page.getByRole("navigation", { name: "Project" }).getByRole("link", { name: new RegExp(`^${name}`) }).click(); await page.waitForTimeout(500); };
 
-await page.goto(url); await page.getByRole("button", { name: "Bakery website" }).click();
+await page.goto(`${url}/new`); await page.getByRole("button", { name: "Bakery website" }).click();
 await shot("01-landing", page, false);
 await page.getByRole("button", { name: "Test this project" }).click();
 await page.waitForTimeout(6000); await shot("02-working", page, false);

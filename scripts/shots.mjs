@@ -11,7 +11,7 @@ await page.route("**/api/analyze", (r) => r.fulfill({ contentType: "application/
 for (const f of ["check", "reply"]) await page.route(`**/api/${f}`, (r) => r.fulfill({ contentType: "application/json", body: recorded(`${f}.json`) }));
 const shot = async (name, p = page) => { await p.waitForTimeout(700); await p.screenshot({ path: `${out}/${name}.png` }); };
 const go = async (v) => { await page.evaluate((x) => { location.hash = x; }, v); await page.mouse.move(1270, 5); await page.waitForTimeout(400); };
-await page.goto(url); await page.getByRole("button", { name: "Bakery website" }).click(); await shot("landing");
+await page.goto(`${url}/new`); await page.getByRole("button", { name: "Bakery website" }).click(); await shot("landing");
 await page.getByRole("button", { name: "Test this project" }).click(); await page.getByTestId("verdict").waitFor();
 await go("overview"); await shot("overview-before"); await go("checks"); await shot("test"); await go("scope"); await shot("scope"); await go("client"); await shot("ask");
 await page.getByRole("button", { name: "Make the client link" }).click();

@@ -12,7 +12,7 @@ import { linkRound } from "@/lib/rounds";
 import type { Brief, Evidence } from "@/lib/schema";
 import { updateProject, useProjects, useSaveState } from "@/lib/store";
 import { SampleNote, Steps, Tip } from "./guide";
-import { Header } from "./landing";
+import { Header } from "./header";
 import { go, ProjectContext, reveal, useHash, VIEWS, type Change, type View } from "./project";
 import { Logo } from "./ui";
 import { BriefView } from "./views/brief";
@@ -25,7 +25,7 @@ const NAV: Record<View, { label: string; icon: LucideIcon }> = {
   overview: { label: "Overview", icon: LayoutDashboard }, scope: { label: "Scope", icon: ClipboardCheck }, checks: { label: "Test", icon: FlaskConical },
   client: { label: "Client", icon: MessagesSquare }, brief: { label: "Brief", icon: FileText },
 };
-const SAVE = { loading: "Opening", saving: "Saving", saved: "Saved", offline: "Saved in this browser. Online copy will follow.", browser: "Saved in this browser only", failed: "Not saved. Download your brief before you leave." } as const;
+const SAVE = { loading: "Opening", saving: "Saving", saved: "Saved", offline: "Saved in this browser. Online copy will follow.", browser: "Saved in this browser only", signedout: "Signed out. Changes stay in this browser.", failed: "Not saved. Download your brief before you leave." } as const;
 
 export function Workspace({ id }: { id: string }) {
   const projects = useProjects();
@@ -96,6 +96,7 @@ function Editor({ b }: { b: Brief }) {
 
         <main id="main" className="min-w-0 px-4 pt-6 pb-28 sm:px-8 lg:pt-9 lg:pb-16 print:p-0">
           <div className="mx-auto max-w-6xl">
+            {save === "signedout" && <p role="alert" className="no-print mb-5 rounded-xl bg-stop-soft px-4 py-3"><b className="font-semibold">You are signed out.</b> Your changes stay in this browser and are saved online when you <Link href={`/login?next=/p/${b.id}`} className="font-semibold underline underline-offset-4">sign in again</Link>.</p>}
             {save === "failed" && <p role="alert" className="no-print mb-5 rounded-xl bg-stop-soft px-4 py-3 font-semibold">{SAVE.failed}</p>}
             {(link.answered || link.busy) && <div role="status" className="rise no-print mb-6 flex flex-wrap items-center justify-between gap-3 rounded-card bg-marker px-5 py-4">
               <p className="font-display text-xl font-bold">{link.busy ? `Running the same ${b.checks.length} situations on the new answers` : "Your client answered"}</p>

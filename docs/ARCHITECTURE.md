@@ -128,9 +128,12 @@ Every call is kept in the project as a step: the model that answered, the ones t
 |---|---|
 | `projects` | The project as one JSON document, its owner and the time of the last change |
 | `shares` | One row for each client link: a hash of the token, exactly what the page shows, the status and the answers |
+| `users` | Accounts: name, email, a scrypt hash of the password and a hash of the recovery code |
+| `sessions` | One row for each signed-in device: a hash of its token, and when it ends |
 | `usage_limits` | Call counters that work across several servers |
 
-- **Ownership.** There are no accounts. The first save sets a random key in an `httpOnly` cookie. The database holds only its hash, and every query names the owner.
+- **Ownership.** Every query names the owner. For a guest that is the hash of a random key in an `httpOnly` cookie. For a signed-in person it is the account.
+- **Accounts.** They are optional. Signing in moves the guest projects of this browser to the account. A session lasts 30 days, and a new password ends all others. No email is sent, so a lost password needs the recovery code, which works once. Signing out removes the copies kept in the browser.
 - **Client link.** 192 random bits, 30 days, one answer, one open link for each project. It carries either questions or one version to agree to, never both. The row holds a hash. The project document keeps the token, so that its owner can copy the link again.
 - **Two tabs.** An older copy never overwrites a newer one.
 - **History.** Replies, accepted changes with before and after, and every test run, agreed versions, late wishes and the user's own changes are part of the project document.
@@ -139,6 +142,7 @@ Every call is kept in the project as a step: the model that answered, the ones t
 ## Security
 
 - Keys and database access live in server-only modules.
+- Passwords are hashed with scrypt (N 32768, r 8, p 3) and a random salt. An unknown email and a wrong password get the same answer after the same work. Ten tries for one email in 10 minutes.
 - Every route checks its input with Zod, limits its size, refuses requests from other websites and limits calls for each address.
 - The client's page gets a copy of the chosen questions, or of one version, never the project. It is not indexed or cached, and sends no referrer.
 - A content security policy is set in `next.config.ts`.
@@ -153,7 +157,8 @@ Every call is kept in the project as a step: the model that answered, the ones t
 | Fixed kinds of situations | The AI cannot forget a kind of trouble, only fit it badly |
 | A judge that must quote, in place of five AI builders | It found far more of the open points in our own check. See TESTING.md |
 | One JSON document for each project | It is always read and saved as a whole. Links have their own table, because clients write to them |
-| No accounts | First use takes no sign-up. The price is that projects stay with one browser. A backup file moves them |
+| Accounts are optional | First use takes no sign-up, and nothing is lost when a person signs up later |
+| A recovery code, not an email | No mail service, no key and no message the user did not ask for. The price is that a lost code cannot be replaced, and addresses are not verified |
 
 ## Folders
 

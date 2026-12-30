@@ -4,8 +4,8 @@ Unit tests, browser tests, types, lint and build: 30 December 2026. Real AI test
 
 | Check | Result |
 |---|---|
-| Unit tests (`npm test`) | 303 of 303 passed |
-| Browser tests (`npm run test:e2e`) | 50 of 50 passed: 25 workflows on desktop and phone sizes in Chromium |
+| Unit tests (`npm test`) | 313 of 313 passed |
+| Browser tests (`npm run test:e2e`) | 62 of 62 passed: 31 workflows on desktop and phone sizes in Chromium |
 | Real AI, first messages | 6 of 6 passed |
 | Real AI, client replies | 6 of 6 passed |
 | Real AI, 40 labelled questions | 21 of 21 open questions stayed open, 19 of 19 answered questions were settled |
@@ -65,6 +65,7 @@ On 30 December we went through a fresh copy of the project looking for ways to g
 | "No, change it" without a reason was lost | It arrives as a no, and the guess is not assumed any more |
 | The brief showed 20 March and "launch before 14 March" together | The line is marked, and must be checked before the client can agree |
 | A later wish joined "What is included" | It is compared with the agreed version, and the user decides |
+| "The budget is ₹60,000" was confirmed although the client wrote "around ₹60,000" | A claim that drops the client's "around" stays unclear |
 
 ## Cases covered
 
@@ -72,6 +73,8 @@ On 30 December we went through a fresh copy of the project looking for ways to g
 |---|---|
 | Whole loop: link, client answers, same test again, accept, brief, download | Browser |
 | Ownership, links that are closed, answered or expired, call limits | Unit, browser |
+| Accounts: guest work comes along, another device, two people on one computer, a session that ended elsewhere, recovery code, deletion, slowed guessing | Unit, browser |
+| Every line of the check table on the start page is what the code really does | Unit |
 | Data returns from the database after the browser copy is deleted | Browser |
 | Simple, long, vague, contradictory and technical requests | Unit, real AI |
 | An answer about something else does not settle the question | Unit, browser |

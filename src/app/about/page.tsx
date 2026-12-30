@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Header } from "@/components/landing";
+import { Header } from "@/components/header";
 import { StatusMark } from "@/components/ui";
 import { KINDS } from "@/lib/situations";
 
@@ -52,7 +52,8 @@ export default function About() {
 
         <H id="privacy">Your data</H>
         <ul className="list-disc space-y-2 pl-5">
-          <li>There are no accounts. A random key in a browser cookie connects you to your projects, so clearing cookies means losing access to the online copy. On the Projects page you can save a backup file and open it in another browser.</li>
+          <li>An account is optional. Without one, a random key in a browser cookie connects you to your projects, so clearing cookies means losing access to the online copy. With one, you open them on any device.</li>
+          <li>An account holds your name, your email and a hash of your password. We never send email, so keep the recovery code you get at sign-up. You can delete the account with everything in it.</li>
           <li>Projects are saved in this browser and in our database. Deleting a project deletes its online copy, its link and the client’s answers.</li>
           <li>The client’s page shows the project title, your name if you give one, and the questions and guesses you chose. An agreement page shows the lines of that version and the price instead. Neither shows anything else. Anyone who has the link can open it.</li>
           <li>From a chat, your own messages and everybody’s name labels are not sent to the AI. The short answers we did not use are saved with the message before them, so you can check them.</li>
@@ -65,11 +66,11 @@ export default function About() {
         <ul className="list-disc space-y-2 pl-5"><li>It works best with first messages in English about websites, apps and software. Clients can answer in Hindi or Hinglish.</li><li>AI can misspell a Hindi word. You check every line first, and the client always sees the English too.</li><li>The checks are strict, so a clear point is sometimes marked unclear.</li><li>The situations are chosen by AI. Two runs on the same message can choose different ones, and a gap can be missed.</li><li>“This also touches” finds lines with the same words, date or amount. The AI adds a few guesses, marked as something to check.</li><li>A later wish is compared with the agreed version by its words. The same wish in very different words can be missed, so read the line yourself.</li><li>It reads pasted text, WhatsApp exports and plain text files, not PDF, Word, pictures or voice messages.</li></ul>
 
         <H>Planned for Round 3, not built yet</H>
-        <ul className="list-disc space-y-2 pl-5"><li><b>Documents:</b> read PDF and Word files, with the page behind every point.</li><li><b>Accounts:</b> open your projects on every device, without a backup file.</li><li><b>Your usual terms:</b> remember how you normally handle refunds, updates and changes, and propose that first.</li></ul>
+        <ul className="list-disc space-y-2 pl-5"><li><b>Documents:</b> read PDF and Word files, with the page behind every point.</li><li><b>Work with a partner:</b> share one project with a teammate, and see who changed what.</li><li><b>Your usual terms:</b> remember how you normally handle refunds, updates and changes, and propose that first.</li></ul>
 
         <H>Who made this</H>
         <p>Team hg6962250, Gaurav Giri and Hemant Gupta, for the HackTheFuture hackathon. In Round 1 it was planned under the name BriefReady. AI coding tools were used for research, design, writing and programming. They are named in our submission document. Fonts: Bricolage Grotesque, Instrument Sans and Hind, under the SIL Open Font License.</p>
-        <Link href="/" className="btn-main mt-10">Test a client message</Link>
+        <Link href="/new" className="btn-main mt-10">Test a client message</Link>
       </main></>
   );
 }

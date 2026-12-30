@@ -1,0 +1,7 @@
+import type { Metadata } from "next";
+import { Entry } from "@/components/account";
+import { safeNext } from "@/lib/next-path";
+export const metadata: Metadata = { title: "Sign in" };
+export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  return <Entry mode="login" next={safeNext((await searchParams).next)} />;
+}

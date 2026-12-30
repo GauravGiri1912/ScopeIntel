@@ -1,9 +1,10 @@
 import "server-only";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { NextResponse } from "next/server";
 import type { z } from "zod";
 import { AIError, type AIErrorCode } from "./ai/provider";
 import { MAX_REQUEST_CHARS } from "./schema";
+import { claim, endSession, ownerKey, SESSION_DAYS, sessionAccount, startSession, type Account } from "./server/accounts";
 import { getDb, type Db } from "./server/db";
 import { hash, secret, underLimit } from "./server/projects";
 
@@ -83,19 +84,45 @@ export function streamLines(name: string, run: (send: (line: object) => void) =>
   return new Response(body, { headers: { "content-type": "application/x-ndjson; charset=utf-8", "cache-control": "no-store", "x-accel-buffering": "no" } });
 }
 
-/* ---------- Who owns a project: a random secret in a cookie that scripts cannot read. No sign-up. ---------- */
+/* ---------- Who owns a project: the signed-in person, or else this browser. Both are random secrets in cookies that scripts cannot read. ---------- */
 
-const COOKIE = "scopeintel_owner";
-export async function ownerOf(create: boolean): Promise<string | null> {
-  const jar = await cookies();
-  let value = jar.get(COOKIE)?.value;
-  if (!value || !/^[\w-]{20,64}$/.test(value)) {
+const GUEST = "scopeintel_owner", SESSION = "scopeintel_session";
+const cookie = async (name: string) => { const v = (await cookies()).get(name)?.value; return v && /^[\w-]{20,64}$/.test(v) ? v : null; };
+async function setCookie(name: string, value: string, days: number) {
+  const secure = (await headers()).get("x-forwarded-proto")?.split(",")[0] === "https" || !!process.env.VERCEL;
+  (await cookies()).set(name, value, { httpOnly: true, sameSite: "lax", secure, path: "/", maxAge: 60 * 60 * 24 * days });
+}
+export async function whoIs(db: Db): Promise<Account | null> {
+  const token = await cookie(SESSION);
+  return token ? sessionAccount(db, token) : null;
+}
+export async function ownerOf(db: Db, create: boolean): Promise<string | null> {
+  const account = await whoIs(db);
+  if (account) return ownerKey(account.id);
+  let value = await cookie(GUEST);
+  if (!value) {
     if (!create) return null;
     value = secret();
-    jar.set(COOKIE, value, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production" && !!process.env.VERCEL, path: "/", maxAge: 60 * 60 * 24 * 365 });
+    await setCookie(GUEST, value, 365);
   }
   return hash(value);
 }
+/** Starts a session and brings along the work made in this browser. */
+export async function signIn(db: Db, account: Account) {
+  const old = await cookie(SESSION);
+  if (old) await endSession(db, old);
+  await setCookie(SESSION, await startSession(db, account.id), SESSION_DAYS);
+  const guest = await cookie(GUEST);
+  return { account, ...(guest ? await claim(db, hash(guest), account.id) : { moved: 0, left: 0 }) };
+}
+export async function signOut(db: Db) {
+  const token = await cookie(SESSION);
+  if (token) await endSession(db, token);
+  (await cookies()).delete(SESSION);
+}
+/** Guessing one person's password is slowed down wherever the tries come from. */
+export const mayTry = (db: Db, email: string) => underLimit(db, `account:${hash(email).slice(0, 24)}`, 10);
+export const TOO_MANY = () => fail("too_many", "Too many tries for this account. Please wait ten minutes.", 429);
 /** Runs a database step, and answers calmly when there is no database. */
 export async function withDb(run: (db: Db) => Promise<NextResponse>): Promise<NextResponse> {
   try {

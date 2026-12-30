@@ -101,13 +101,13 @@ export function Section({ id, title, intro, action, fold, children }: { id: stri
   );
 }
 /** Asks before something that cannot be taken back. The safe button has the focus. */
-export function Confirm({ title, text, yes, onYes, onClose }: { title: string; text: string; yes: string; onYes: () => void; onClose: () => void }) {
+export function Confirm({ title, text, yes, no = "Keep it", onYes, onClose }: { title: string; text: string; yes: string; no?: string; onYes: () => void; onClose: () => void }) {
   const box = useRef<HTMLDialogElement>(null);
   useEffect(() => { const d = box.current; if (d && !d.open) d.showModal(); }, []);
   return (
     <dialog ref={box} onClose={onClose} aria-labelledby="confirm-title" aria-describedby="confirm-text" onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close(); }} className="rise m-auto w-[min(28rem,calc(100vw-2rem))] rounded-card bg-white p-0 text-ink shadow-2xl backdrop:bg-ink/60">
       <div className="p-6"><h2 id="confirm-title" className="text-2xl font-extrabold break-words">{title}</h2><p id="confirm-text" className="mt-2 text-soft">{text}</p>
-        <div className="mt-6 flex flex-wrap justify-end gap-2"><button type="button" autoFocus className="btn-line" onClick={() => box.current?.close()}>Keep it</button><button type="button" className="btn bg-stop text-white hover:bg-[#8f0f3b]" onClick={() => { box.current?.close(); onYes(); }}>{yes}</button></div></div>
+        <div className="mt-6 flex flex-wrap justify-end gap-2"><button type="button" autoFocus className="btn-line" onClick={() => box.current?.close()}>{no}</button><button type="button" className="btn bg-stop text-white hover:bg-[#8f0f3b]" onClick={() => { box.current?.close(); onYes(); }}>{yes}</button></div></div>
     </dialog>
   );
 }

@@ -17,7 +17,7 @@ export async function PUT(req: Request, { params }: Context) {
   if (error) return error;
   if (data.brief.id !== id) return fail("bad_request", "The project does not match its address.", 400);
   return withDb(async (db) => {
-    const result = await saveProject(db, (await ownerOf(true))!, data.brief);
+    const result = await saveProject(db, (await ownerOf(db, true))!, data.brief);
     return result === "saved" ? NextResponse.json({ saved: true }) : fail(result, REFUSED[result][1], REFUSED[result][0]);
   });
 }
@@ -26,7 +26,7 @@ export async function DELETE(req: Request, { params }: Context) {
   const { error } = await receive(req, "delete", 100, z.object({}));
   if (error) return error;
   return withDb(async (db) => {
-    const owner = await ownerOf(false);
+    const owner = await ownerOf(db, false);
     if (owner) await deleteProject(db, owner, id);
     return NextResponse.json({ deleted: true });
   });

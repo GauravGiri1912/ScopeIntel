@@ -62,6 +62,17 @@ export const requestVerdicts = (input: CheckRequest, signal?: AbortSignal, onCal
 export const requestHindi = (lines: string[], signal?: AbortSignal) =>
   call("/api/translate", "POST", { lines }, z.object({ lines: z.record(z.string(), z.string()), call: CallSchema.optional() }), signal);
 
+/* ---------- Accounts ---------- */
+
+const Who = z.object({ account: z.object({ id: z.string(), name: z.string(), email: z.string() }), moved: z.number(), left: z.number() });
+const WithCode = Who.extend({ recovery: z.string() });
+export const createAccount = (x: { name: string; email: string; password: string }) => call("/api/account", "POST", x, WithCode);
+export const openAccount = (x: { email: string; password: string }) => call("/api/account/session", "POST", x, Who);
+export const recoverAccount = (x: { email: string; code: string; password: string }) => call("/api/account/reset", "POST", x, WithCode);
+export const newPassword = (x: { current: string; password: string }) => call("/api/account", "PATCH", x, Who);
+export const removeAccount = (password: string) => call("/api/account", "DELETE", { password }, z.object({ deleted: z.boolean() }));
+export const closeAccount = () => call("/api/account/session", "DELETE", {}, z.object({ signedOut: z.boolean() }));
+
 /* ---------- The client's link ---------- */
 
 const AnswersSchema = z.object({ answers: z.array(z.object({ id: z.string(), text: z.string(), unsure: z.boolean() })), extra: z.string(), lang: z.enum(["hi"]).optional(), agree: z.object({ ok: z.boolean(), name: z.string() }).optional() });

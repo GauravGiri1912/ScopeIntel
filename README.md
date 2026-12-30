@@ -19,7 +19,7 @@ Built by team hg6962250 for the HackTheFuture hackathon (Agentic AI Engineer · 
 5. **You get a brief.** What is included, what is not, what costs extra, agreed behaviour, decisions and open points, ready to print or save as PDF, plus the conditions to paste under your price.
 6. **The client agrees to one version.** You type the price and send a link. They say yes with their name, or write what should change. When they ask for more later, code compares it with that version, and you decide: part of the price, extra work, or not now.
 
-**In a hurry?** "Open a sample project" on the start page needs no AI and no typing. It is a real AI run, recorded and labelled as such. "Watch the demo" shows the whole flow in about two and a half minutes.
+**In a hurry?** The start page has four steps for judges, about three minutes. "Open a sample project" needs no AI, no typing and no account. It is a real AI run, recorded and labelled as such. "Watch the demo" shows the whole flow in about two and a half minutes.
 
 ![The client's page on a phone](docs/screenshot-client.png)
 
@@ -35,6 +35,7 @@ Built by team hg6962250 for the HackTheFuture hackathon (Agentic AI Engineer · 
 - **Before and after.** The same situations are counted before and after the client answers, so you can see what asking changed.
 - **Extra work never slips in.** A wish that comes after the agreement is listed apart, with your price and days. The agreed version itself never changes.
 - **It says who decided what, and when.** Accepted answers, your own edits and late wishes are all in one history.
+- **No account needed, and one if you want it.** Try everything first. When you sign up, the work from this browser comes along and opens on your other devices.
 - **It keeps working when AI does not.** Tapped answers are matched by code, and Basic mode needs no AI at all.
 
 ## Run it
@@ -89,7 +90,7 @@ More: [architecture](docs/ARCHITECTURE.md) · [API](docs/API.md) · [deployment]
 - AI chooses the situations. Two runs on the same message can pick different ones, and a gap can be missed.
 - The checks are strict, so a clear point is sometimes marked unclear.
 - It reads pasted text, WhatsApp exports (.txt or .zip) and plain text files, not PDF, Word, pictures or voice messages.
-- There are no accounts. A cookie ties projects to one browser, so another device can open them only from a backup file.
+- An account is optional. Without one, a cookie ties projects to one browser. ScopeIntel sends no email, so an address is not verified, and a lost password can be reset only with the recovery code shown at sign-up.
 - An agreement is a shared note with a name and a date, not a legal signature. Nobody checks who typed the name.
 - A late wish is compared with the agreed version by its words. The same wish in very different words can be missed, so the user always decides.
 - "Share via WhatsApp" opens WhatsApp with the message typed. The app cannot know whether it was sent, delivered or read, or whether a number uses WhatsApp.
@@ -102,12 +103,12 @@ More: [architecture](docs/ARCHITECTURE.md) · [API](docs/API.md) · [deployment]
 ## Planned for Round 3, not built yet
 
 1. **Documents.** Read PDF and Word files, with the page behind every point.
-2. **Accounts.** Open your projects on every device, without a backup file.
+2. **Work with a partner.** Share one project with a teammate, and see who changed what.
 3. **Your usual terms.** Remember how a freelancer normally handles refunds, updates and changes, and propose that first.
 
 ## Privacy
 
-Messages go to our server and then to Google Gemini, or to Groq if Gemini is busy. On Gemini's free plan, Google may use the text to improve its products, and people may review it. Projects are stored in our database until you delete them. The client's page shows only the title, your name and the questions and guesses you chose, or the version and price you ask them to agree to. A backup file holds your clients' messages, so keep it safe. ScopeIntel never contacts a client. A client's phone number is saved only in your browser, and your own number appears on the client's page only if you switch that on.
+Messages go to our server and then to Google Gemini, or to Groq if Gemini is busy. On Gemini's free plan, Google may use the text to improve its products, and people may review it. Projects are stored in our database until you delete them. An account holds your name, your email and a scrypt hash of your password, and you can delete it with everything in it. The client's page shows only the title, your name and the questions and guesses you chose, or the version and price you ask them to agree to. A backup file holds your clients' messages, so keep it safe. ScopeIntel never contacts a client. A client's phone number is saved only in your browser, and your own number appears on the client's page only if you switch that on.
 
 ## Team and disclosure
 

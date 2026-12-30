@@ -8,8 +8,8 @@ import { linkStatus } from "@/lib/client-api";
 import { openPoints, readiness } from "@/lib/readiness";
 import { toReview } from "@/lib/review";
 import type { Brief } from "@/lib/schema";
-import { addProject, addProjects, copyOf, findProjects, removeProject, useProjects, useSaveState } from "@/lib/store";
-import { Header } from "./landing";
+import { addProject, addProjects, copyOf, findProjects, removeProject, useAccount, useProjects, useSaveState } from "@/lib/store";
+import { Header } from "./header";
 import { Confirm, RemoveButton } from "./ui";
 
 const LEVEL = { blocked: "bg-stop", assumed: "bg-ask", ready: "bg-good" } as const;
@@ -17,7 +17,7 @@ const day = (s: string) => new Date(s).toLocaleDateString("en-IN", { day: "numer
 
 export function ProjectList() {
   const projects = useProjects();
-  const save = useSaveState();
+  const save = useSaveState(), account = useAccount();
   const [answered, setAnswered] = useState<string[]>([]);
   const [words, setWords] = useState("");
   const found = projects ? findProjects(projects, words) : [];
@@ -33,21 +33,21 @@ export function ProjectList() {
   return (
     <>
       <Header />
-      <main id="main" className="mx-auto max-w-6xl px-4 py-9 sm:px-6 sm:py-12">
-        <div className="flex flex-wrap items-end justify-between gap-4"><div><h1 className="text-4xl font-extrabold">Projects</h1><p className="mt-1.5 text-soft">{save === "browser" ? "Saved in this browser only." : "Saved for this browser. No account needed."}</p></div><Link href="/" className="btn-main"><Plus size={18} aria-hidden="true" />New project</Link></div>
+      <main id="main" className="mx-auto max-w-[84rem] px-4 py-9 sm:px-8 sm:py-12">
+        <div className="flex flex-wrap items-end justify-between gap-4"><div><h1 className="text-4xl font-extrabold">Projects</h1><p className="mt-1.5 text-soft">{save === "browser" ? "Saved in this browser only." : account ? "Saved in your account, on every device." : save === "signedout" ? <>You are signed out. New changes stay in this browser until you <Link href="/login" className="font-semibold text-ink underline underline-offset-4">sign in again</Link>.</> : account === null ? <>Saved for this browser. <Link href="/signup" className="font-semibold text-ink underline underline-offset-4">Create an account</Link> to open them on every device.</> : "\u00a0"}</p></div><Link href="/new" className="btn-main"><Plus size={18} aria-hidden="true" />New project</Link></div>
         {projects === null ? <ul className="mt-7 space-y-3" aria-label="Loading projects">{[0, 1, 2].map((i) => <li key={i} className="card working h-24" />)}</ul>
-          : projects.length === 0 ? <div className="card mt-7 px-6 py-14 text-center"><h2 className="text-2xl font-bold">No projects yet</h2><p className="mx-auto mt-2 max-w-md text-soft">Start with any message from a client, even a single line. You can also open the sample project from the start page.</p><Link href="/" className="btn-main mt-5">Test a client message</Link></div>
+          : projects.length === 0 ? <div className="card mt-7 px-6 py-14 text-center"><h2 className="text-2xl font-bold">No projects yet</h2><p className="mx-auto mt-2 max-w-md text-soft">Start with any message from a client, even a single line. You can also open the sample project from there.</p><Link href="/new" className="btn-main mt-5">Test a client message</Link></div>
             : <>{projects.length > 1 && <div className="relative mt-7 max-w-md"><Search size={19} aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-muted" /><input type="search" value={words} onChange={(e) => setWords(e.target.value)} aria-label="Search projects" placeholder="Search titles and client messages" className="field min-h-11 pl-11" /></div>}
               <p role="status" className={words.trim() ? "mt-4 text-soft" : "sr-only"}>{words.trim() && (found.length ? `${found.length} of ${projects.length} projects` : `No project contains “${words.trim()}”.`)}</p>
               <ul className={`space-y-3 ${projects.length > 1 ? "mt-4" : "mt-7"}`}>{found.map((b) => <Row key={b.id} b={b} answered={answered.includes(b.id)} />)}</ul></>}
-      {projects !== null && <Backup projects={projects} />}
+      {projects !== null && <Backup projects={projects} inAccount={!!account} />}
       </main>
     </>
   );
 }
 
-/** Projects live with one browser, so a file is the way to another one. */
-function Backup({ projects }: { projects: Brief[] }) {
+/** A file is the way to another browser without an account, and a second copy with one. */
+function Backup({ projects, inAccount }: { projects: Brief[]; inAccount: boolean }) {
   const file = useRef<HTMLInputElement>(null);
   const [said, setSaid] = useState<{ ok: boolean; text: string } | null>(null);
   const save = () => {
@@ -64,7 +64,7 @@ function Backup({ projects }: { projects: Brief[] }) {
     setSaid({ ok: !left && !r.broken, text: parts.filter(Boolean).join(" ") });
   };
   return (
-    <section aria-labelledby="backup-title" className="mt-10 border-t border-line pt-6"><h2 id="backup-title" className="text-xl font-bold">Keep a copy</h2><p className="mt-1 max-w-2xl text-[0.9375rem] text-soft">Your projects open only in this browser. If you clear its data or change computers, a backup file brings them back. It holds your clients’ messages, so keep it safe.</p>
+    <section aria-labelledby="backup-title" className="mt-10 border-t border-line pt-6"><h2 id="backup-title" className="text-xl font-bold">Keep a copy</h2><p className="mt-1 max-w-2xl text-[0.9375rem] text-soft">{inAccount ? "Your projects are in your account. A backup file is a second copy that you hold yourself." : "Your projects open only in this browser. If you clear its data or change computers, a backup file brings them back."} It holds your clients’ messages, so keep it safe.</p>
       <div className="mt-3 flex flex-wrap gap-2">{projects.length > 0 && <button type="button" className="btn-line" onClick={save}><Download size={18} aria-hidden="true" />Save a backup</button>}<button type="button" className="btn-line" onClick={() => file.current?.click()}><Upload size={18} aria-hidden="true" />Open a backup</button>
         <input ref={file} type="file" accept=".json,application/json" hidden aria-label="Backup file" onChange={(e) => { void open(e.target.files?.[0]); e.target.value = ""; }} /></div>
       {said && <p role={said.ok ? "status" : "alert"} className={`mt-3 rounded-xl px-4 py-3 ${said.ok ? "bg-good-soft" : "bg-stop-soft"}`}>{said.text}</p>}</section>
