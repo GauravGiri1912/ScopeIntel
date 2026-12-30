@@ -140,6 +140,16 @@ describe("what an accepted answer also settles", () => {
 });
 
 describe("changes to something already confirmed", () => {
+  it.each(["The shop opening has moved to 20 March.", "दुकान अब 20 मार्च को खुलेगी।"])("a moved date the AI calls new is still a change: %s", (said) => {
+    const b = bakery();
+    const r = checkReply(b, said, { answers: [], changes: [], impacts: [], additions: [{ text: "The shop opens on 20 March.", quote: said.slice(0, -1), category: "constraint" }] }, replyPoints(b), "ai");
+    expect(r.proposals).toHaveLength(1);
+    expect(r.proposals[0].kind).toBe("change");
+    const after = applyProposal(b, r.proposals[0]).brief;
+    expect(after.decisions.find((d) => d.id === "deadline")!.answer).toContain("20");
+    expect(after.requirements.filter((x) => x.status === "confirmed" && x.text.includes("14 March"))).toEqual([]);
+    expect(after.deliverables[0].flag).toContain("later wrote");
+  });
   it("shows both versions and lowers everything that repeated the old date", () => {
     const { b, r } = hear(bakery(), "The opening moved to 20 March.", { changes: [["deadline", "The opening moved to 20 March"]] });
     const card = r.proposals[0];

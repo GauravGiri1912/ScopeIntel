@@ -3,6 +3,7 @@
  * client's own requirement. It can lower a claim or replace it with the client's exact
  * words. It can never raise one.
  */
+import { monthsIn } from "./conflicts";
 import { findHedge, findVague, INSTRUCTION_LIKE, isNegative, SCOPE_GROUPS } from "./lexicon";
 import type { CheckId, Evidence } from "./schema";
 import { clauseAt, locate, sentenceAt, slice, stems, type Span } from "./text";
@@ -28,7 +29,7 @@ export function findAddition(claim: string, context: string, source: string): st
 
   for (const s of stems(claim)) if (/^\d/.test(s) && !contextStems.has(s)) return s;
 
-  const known = context.toLowerCase();
+  const known = `${context.toLowerCase()} ${monthsIn(context).join(" ")}`;
   for (const m of claim.matchAll(MONTH)) {
     // "may" is usually the verb, so only a capital counts as the month.
     if (m[0] === "may") continue;
@@ -81,7 +82,7 @@ export function runGate(claim: { text: string; quote: string }, source: string, 
   if (addition) {
     out = slice(source, found);
     check = "added";
-    note = `The AI's wording added “${addition}”, so the client's own words are shown.`;
+    note = /[\u0900-\u097f]/.test(sentenceText) ? "Our code cannot compare an English wording with Hindi, so the client's own words are shown." : `The AI's wording added “${addition}”, so the client's own words are shown.`;
     reworded = true;
   }
   if (isNegative(slice(source, clause)) !== isNegative(out)) {

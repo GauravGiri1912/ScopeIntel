@@ -258,14 +258,14 @@ export function checkReply(b: Brief, text: string, reading: Reading, points: Poi
   for (let i = cards.length - 1; i >= 0; i--) if (cards[i].kind !== "new" && !cards[i].targets.length) cards.splice(i, 1);
 
   /* The AI may miss that something new clashes with something confirmed. Dates, budgets and yes against no are found by code. */
+  const told = cards.filter((c) => c.kind === "change").map((c) => c.evidence);
   for (const { target, evidence } of confirmedItems(b)) {
     const before = slice(textOf(b, evidence.msg), clauseAt(textOf(b, evidence.msg), evidence)).replace(/[.!?\s]+$/, "");
-    const clash = findConflicts(`${before}.\n${text}`).find((c) => {
-      const [x, y] = [c.a, c.b].sort((m, n) => m.start - n.start);
-      return x.end <= before.length + 1 && y.start > before.length + 1;
-    });
-    if (!clash) continue;
     const offset = before.length + 2;
+    const across = (c: { a: Span; b: Span }) => { const [x, y] = [c.a, c.b].sort((m, n) => m.start - n.start); return x.end <= offset - 1 && y.start > offset - 1; };
+    // A moved opening is looked for only when the AI has not already called it a change.
+    const clash = findConflicts(`${before}.\n${text}`).find(across) ?? findConflicts(`${before}.\n${text}`, offset).find((c) => across(c) && !told.some((e) => overlaps(e, { start: c.b.start - offset, end: c.b.end - offset })));
+    if (!clash) continue;
     const late = clash.a.start > clash.b.start ? clash.a : clash.b;
     const span = { start: late.start - offset, end: late.end - offset };
     if (cards.some((c) => c.targets.some((t) => t.id === target.id)) || INSTRUCTION_LIKE.test(slice(text, sentenceAt(text, span)))) continue;

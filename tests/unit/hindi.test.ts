@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { fitsHindi, fixedHindi, fixedLines, hindiPage, knownLines, linesToTranslate, WORDS } from "@/lib/hindi";
 import { usualAssumptions } from "@/lib/assumptions";
 import { offTopic, putOff, bareYes } from "@/lib/fit";
+import { facts, findConflicts } from "@/lib/conflicts";
+import { runGate } from "@/lib/gate";
 import { findHedge, isNegative } from "@/lib/lexicon";
 import { AnswersSchema, PageSchema } from "@/lib/server/projects";
 import { plainChecks } from "@/lib/situations";
@@ -81,6 +83,31 @@ describe("answers written in Hindi", () => {
     expect(sentences(s).map((x) => slice(s, x))).toEqual(["हमें केक बेचने हैं।", "फ़ोटो हम देंगे।"]);
     expect(locate("हमें केक चाहिए", "हम"), "half a word is not a quote").toBeNull();
     expect(stems("केक बेचने हैं")).toEqual(["केक", "बेचने", "हैं"]);
+  });
+});
+
+describe("dates and money in Hindi", () => {
+  it("are the same facts as in English", () => {
+    expect([...facts("दुकान 20 मार्च को खुलेगी")]).toEqual([...facts("It opens on 20 March")]);
+    expect([...facts("२० मार्च")]).toEqual(["20 mar"]);
+    expect([...facts("बजट 50 हज़ार रुपये है")]).toEqual(["amount 50000"]);
+    expect([...facts("2 लाख रुपए")]).toEqual(["amount 200000"]);
+    expect([...facts("20 मार्चिंग बैंड")]).toEqual([]);
+  });
+  const first = "We need it definitely before our opening on 14 March.\n";
+  it.each(["दुकान अब 20 मार्च को खुलेगी।", "The opening has moved to 20 March."])("a moved date in a reply is found by code: %s", (reply) => {
+    const c = findConflicts(first + reply, first.length);
+    expect(c).toHaveLength(1);
+    expect((first + reply).slice(c[0].b.start, c[0].b.end)).toMatch(/^20 (?:मार्च|March)$/);
+  });
+  it("two milestones in one first message are not a contradiction", () => {
+    expect(findConflicts("The site must be ready by 1 March. Our shop opens on 14 March.")).toEqual([]);
+  });
+  it("a translated month is not an added one, and an unproved wording gives way to the client’s words", () => {
+    expect(runGate({ text: "Opening 20 March", quote: "20 मार्च को खुलेगी" }, "दुकान 20 मार्च को खुलेगी").note).not.toContain("added");
+    const g = runGate({ text: "They want a separate page for baking classes", quote: "क्लास के लिए एक पेज चाहिए" }, "क्लास के लिए एक पेज चाहिए");
+    expect(g.text).toBe("क्लास के लिए एक पेज चाहिए");
+    expect(g.note).toContain("cannot compare");
   });
 });
 
