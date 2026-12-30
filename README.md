@@ -19,7 +19,7 @@ Built by team hg6962250 for the HackTheFuture hackathon (Agentic AI Engineer · 
 5. **You get a brief.** What is included, what is not, what costs extra, agreed behaviour, decisions and open points, ready to print or save as PDF, plus the conditions to paste under your price.
 6. **The client agrees to one version.** You type the price and send a link. They say yes with their name, or write what should change. When they ask for more later, code compares it with that version, and you decide: part of the price, extra work, or not now.
 
-**In a hurry?** "Open a sample project" on the start page needs no AI and no typing. It is a real AI run, recorded and labelled as such. "Watch the demo" shows the whole flow in about two minutes.
+**In a hurry?** "Open a sample project" on the start page needs no AI and no typing. It is a real AI run, recorded and labelled as such. "Watch the demo" shows the whole flow in about two and a half minutes.
 
 ![The client's page on a phone](docs/screenshot-client.png)
 
