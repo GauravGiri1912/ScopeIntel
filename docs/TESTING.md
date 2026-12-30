@@ -1,6 +1,6 @@
 # Testing
 
-Unit tests, browser tests, types, lint and build: 30 December 2026. Real AI tests: 29 December 2026. All on one Windows 11 computer. The public link was not yet deployed.
+Unit tests, browser tests, types, lint and build: 30 December 2026. Real AI tests: 29 December 2026. All on one Windows 11 computer. The public link was checked on 31 December 2026.
 
 | Check | Result |
 |---|---|
@@ -18,7 +18,7 @@ One whole round in Hindi was also done with the real AI on 30 December, with inv
 
 Browser tests use a real server, a real local database and real client links. Only the AI's answers are recorded, from a live run on 29 December. The server runs without a key, which tests the "AI is not available" path for real.
 
-Three of the desktop workflows also passed with the app connected through the normal Postgres driver to a PGlite server. A hosted Postgres was not tested yet.
+Three of the desktop workflows also passed with the app connected through the normal Postgres driver to a PGlite server. On 31 December the whole workflow ran once on the public link, with real AI and a hosted Postgres: test a message, make an account, send a link, answer it at phone size, test again, open it on a second device, delete the account.
 
 ## The 40 labelled questions
 
@@ -99,7 +99,7 @@ On 30 December we went through a fresh copy of the project looking for ways to g
 ## Not tested yet
 
 - Real freelancers and clients
-- The public deployment and a hosted Postgres
+- The full browser suite and many users at once on the public deployment
 - Groq as the only provider
 - Sending a real WhatsApp message. The tests stop at the wa.me address, and WhatsApp's own server was asked once with example data: it accepted both forms and kept the text
 - Hindi with people who use it every day. Our Hindi sentences were not checked by a professional translator

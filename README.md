@@ -1,6 +1,6 @@
 # ScopeIntel
 
-**Try the project before you build it.**
+**Try the project before you build it.** Live: https://scope-intel.vercel.app
 
 A freelancer gets a message: "Customers should be able to order cakes online." It is clear, so they send a price. A month after launch a customer cancels the night before, and nobody ever decided who pays for the cake.
 
