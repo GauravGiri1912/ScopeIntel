@@ -4,8 +4,8 @@ Unit tests, browser tests, types, lint and build: 30 December 2026. Real AI test
 
 | Check | Result |
 |---|---|
-| Unit tests (`npm test`) | 247 of 247 passed |
-| Browser tests (`npm run test:e2e`) | 46 of 46 passed: 23 workflows on desktop and phone sizes in Chromium |
+| Unit tests (`npm test`) | 296 of 296 passed |
+| Browser tests (`npm run test:e2e`) | 50 of 50 passed: 25 workflows on desktop and phone sizes in Chromium |
 | Real AI, first messages | 6 of 6 passed |
 | Real AI, client replies | 6 of 6 passed |
 | Real AI, 40 labelled questions | 21 of 21 open questions stayed open, 19 of 19 answered questions were settled |
@@ -13,6 +13,8 @@ Unit tests, browser tests, types, lint and build: 30 December 2026. Real AI test
 | `npm audit --omit=dev` | 0 known vulnerabilities |
 
 One WhatsApp chat was also read by the real AI on 30 December: the client's ₹50,000 reached the brief, the designer's ₹60,000 and five pages did not. That is one run, not a measurement.
+
+One whole round in Hindi was also done with the real AI on 30 December, with invented answers. A new date, a new wish and an uncertain "शायद" in Hindi were each recognised. In an earlier translation of the same questions the AI misspelled two words, which is why the user now checks the Hindi before the link is made.
 
 Browser tests use a real server, a real local database and real client links. Only the AI's answers are recorded, from a live run on 29 December. The server runs without a key, which tests the "AI is not available" path for real.
 
@@ -83,6 +85,8 @@ On 30 December we went through a fresh copy of the project looking for ways to g
 | History of own changes, and a backup opened in another browser | Unit, browser |
 | WhatsApp chats: five formats, zip export, system lines, long chats, own words never sent | Unit, browser |
 | WhatsApp sharing: number check, exact text after encoding, link with and without a number, own number only by choice | Unit, browser |
+| Hindi: refused translations, corrections by the user, tapped and written answers, doubt and "no" in both scripts, no AI | Unit, browser |
+| A reminder after a full day, with the same link | Unit, browser |
 | The record of AI steps, and what the code refused | Unit, browser |
 | Hidden instructions in messages and replies | Unit, real AI |
 | Replies: numbered, changed mind, unsure, two sides, Hinglish | Unit, real AI |
@@ -95,5 +99,6 @@ On 30 December we went through a fresh copy of the project looking for ways to g
 - The public deployment and a hosted Postgres
 - Groq as the only provider
 - Sending a real WhatsApp message. The tests stop at the wa.me address, and WhatsApp's own server was asked once with example data: it accepted both forms and kept the text
+- Hindi with people who use it every day. Our Hindi sentences were not checked by a professional translator
 - Real phones, Safari and Firefox
 - Screen readers, beyond the automatic checks

@@ -7,10 +7,11 @@ All routes work only from the app's own website. There is no public API key. Lim
 | `POST /api/analyze` | Reads and tests a first message | 15 |
 | `POST /api/check` | Runs the situations again on everything the client wrote | 40 |
 | `POST /api/reply` | Says which quote in a reply belongs to which point | 15 |
+| `POST /api/translate` | Hindi for lines of the client's page. The browser keeps only the lines that pass `src/lib/hindi.ts` | 15 |
 | `GET /api/projects` | The projects of this browser | |
 | `PUT /api/projects/:id` | Saves a project | 600 |
 | `DELETE /api/projects/:id` | Deletes a project, its links and the client's answers | 100 |
-| `POST /api/projects/:id/share` | Makes a client link with questions, or with one version to agree to, and an optional `contact` number. Closes the old link | 40 |
+| `POST /api/projects/:id/share` | Makes a client link with questions, or with one version to agree to, and optionally a `contact` number and Hindi lines (`hi`). Closes the old link | 40 |
 | `GET /api/projects/:id/share?share=:id` | Status and answers of a link | |
 | `DELETE /api/projects/:id/share` | Closes a link | 40 |
 | `POST /api/client/:token` | Takes the client's answers, or their yes or no to a version, once | 30 |

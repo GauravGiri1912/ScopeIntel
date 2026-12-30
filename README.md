@@ -14,7 +14,7 @@ Built by team hg6962250 for the HackTheFuture hackathon (Agentic AI Engineer · 
 
 1. **Paste the client's message, or a whole WhatsApp chat.** From a chat, only the client's words count. AI reads them. Every point needs an exact quote, and code checks the quote.
 2. **The project is tested.** AI fits seven fixed kinds of everyday trouble to this project. A second AI step looks for the answer in the client's words. No real quote, no pass.
-3. **The client answers.** You choose the questions and send one link, for example with "Share via WhatsApp", which opens WhatsApp with a message you check and send yourself. The client taps answers on a phone, without an account. You can also paste an email.
+3. **The client answers.** You choose the questions and send one link, for example with "Share via WhatsApp", which opens WhatsApp with a message you check and send yourself. The client taps answers on a phone, without an account, and in Hindi if you switch that on. A reminder is ready when no answer comes. You can also paste an email.
 4. **The same test runs again.** You see what is settled, what opened up again, and what else a change touches. Nothing enters the brief until you accept it.
 5. **You get a brief.** What is included, what is not, what costs extra, agreed behaviour, decisions and open points, ready to print or save as PDF, plus the conditions to paste under your price.
 6. **The client agrees to one version.** You type the price and send a link. They say yes with their name, or write what should change. When they ask for more later, code compares it with that version, and you decide: part of the price, extra work, or not now.
@@ -28,6 +28,7 @@ Built by team hg6962250 for the HackTheFuture hackathon (Agentic AI Engineer · 
 - **AI suggests, code checks, the client decides.** Code can lower a label or restore the client's words. It can never raise a label.
 - **Your own words never prove anything.** In a chat, "5 pages, ok?" followed by "Haan" is not an agreement about pages. Code takes the chat apart, keeps only what the client wrote, and shows the short answers it did not use.
 - **You can see what the AI did.** Each project lists its AI calls: which model answered, which one was busy, how much came back and how much our code refused.
+- **The client can answer in Hindi.** AI translates only the lines that belong to this project. Code refuses a line with a changed number, quote or "not", you check every line before the link is made, and the client always sees the English too. A tapped Hindi answer is stored as the English option it stands for, so a translation cannot change it.
 - **No made-up score.** "Not safe to price yet" follows from rules anyone can read in `src/lib/readiness.ts`.
 - **Every line remembers why it is true.** If the opening moves from 14 March to 20 March, everything that rested on the old date is reopened, including settled situations.
 - **Guesses are said out loud.** Two rounds of changes, who approves, who pays for hosting: the usual silent assumptions are shown to the client as something to correct.
@@ -83,7 +84,8 @@ More: [architecture](docs/ARCHITECTURE.md) · [API](docs/API.md) · [deployment]
 
 ## Known limits
 
-- It works best with messages in English about websites, apps and software.
+- It works best with first messages in English about websites, apps and software. Answers can be in Hindi or Hinglish.
+- Hindi is the only second language, and the agreement page is in English. AI can misspell a Hindi word, and only a person can see that.
 - AI chooses the situations. Two runs on the same message can pick different ones, and a gap can be missed.
 - The checks are strict, so a clear point is sometimes marked unclear.
 - It reads pasted text, WhatsApp exports (.txt or .zip) and plain text files, not PDF, Word, pictures or voice messages.

@@ -33,6 +33,17 @@ flowchart LR
 4. The judge gets every situation and must return the client's words that settle it. `src/lib/situations.ts` looks for those words in the message. A missing quote, a maybe, a question or an instruction to the tool means it stays open.
 5. `src/lib/questions.ts` picks at most six questions. Three places are kept for situations.
 
+## The client's page in Hindi
+
+`src/lib/hindi.ts` holds the page's own words and our fixed questions in Hindi, translated by hand. Only lines written for one project go to the AI. Then:
+
+1. Code refuses a line without Hindi letters, with a changed number or quote, with a lost or added "not", or when a question stopped being a question. If one line of a question fails, the whole question stays in English.
+2. The user reads every line and can correct it. Only then is the link made.
+3. The client can switch languages and sees the English under every Hindi line. The client's own words are never translated.
+4. A tap is stored as the English option. Free text is stored as it was written. `lexicon.ts` and `fit.ts` know the Hindi words for doubt, "no" and "later", so "शायद" is not taken as a yes.
+
+Without AI, our own sentences are still in Hindi, and the user is told how many points stay in English.
+
 ## Sharing through WhatsApp
 
 `src/lib/whatsapp.ts` builds WhatsApp's official click to chat link: `https://wa.me/<number>?text=<message>`, or without a number, so that the user picks a contact. The number needs a plus sign and a country code, because a guessed country could open a stranger's chat. The message holds the two names, the project title the client sees anyway, and the link. No price, question or note.
@@ -40,6 +51,8 @@ flowchart LR
 - The user reads the message and sends it. The app claims nothing about sending, delivery or reading.
 - The client's number and name stay in this browser's storage. They are not in the project, the database or a backup, and they go when the project is deleted.
 - "Let the client contact me on WhatsApp" is off at first. When it is on, the user's own number becomes part of the page behind the link, and closing the link removes it from view.
+
+- After a full day without an answer, the panel offers a reminder. It is a text with the same link, for WhatsApp or to copy. Nothing is sent by the app.
 
 **Later, with the WhatsApp Business Platform.** Sending invitations, receiving answers and notifying the user would be possible. Read in Meta's documents on 30 December 2026:
 
