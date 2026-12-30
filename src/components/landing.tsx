@@ -1,5 +1,5 @@
 "use client";
-import { ArrowRight, Check, FileText, FolderOpen, LoaderCircle, MessagesSquare } from "lucide-react";
+import { ExternalLink, ArrowRight, Check, FileText, FolderOpen, LoaderCircle, MessagesSquare } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -106,9 +106,13 @@ export function Landing() {
                 <div className="min-w-0">
                   <form onSubmit={(e) => { e.preventDefault(); void run(); }} className="rounded-2xl bg-white p-4 text-ink shadow-2xl sm:p-5">
                     <div className="flex flex-wrap items-center justify-between gap-2"><label htmlFor="request" className="font-semibold">Your client’s message</label>
-                      <button type="button" disabled={!ready} aria-expanded={help} onClick={() => setHelp(!help)} className="btn-line min-h-10 px-3 text-[0.9375rem]"><MessagesSquare size={17} aria-hidden="true" />Use a WhatsApp chat</button></div>
-                    {help && !chat && !use && <div className="mt-2 rounded-xl bg-ask-soft px-4 py-3 text-[0.9375rem]"><p>Paste the chat below, or export it: open the chat in WhatsApp, choose <b className="font-semibold">Export chat</b> and <b className="font-semibold">Without media</b>. Only your client’s words are used.</p>
-                      <div className="mt-2.5 flex flex-wrap gap-2"><button type="button" className="btn-main" onClick={() => file.current?.click()}>Open the export</button><button type="button" className="btn-line" onClick={() => write(CHAT_SAMPLE)}>Try an example chat</button></div></div>}
+                      <button type="button" disabled={!ready} aria-expanded={help} onClick={() => setHelp(!help)} className="btn-line min-h-10 px-3 text-[0.9375rem]"><MessagesSquare size={17} aria-hidden="true" />Paste or import a WhatsApp chat</button></div>
+                    {help && !chat && !use && <div data-testid="chat-help" className="mt-2 rounded-xl bg-ask-soft px-4 py-3 text-[0.9375rem]">
+                      <p className="font-semibold">WhatsApp does not let websites read your chats, so you bring the chat here.</p>
+                      <ol className="mt-1.5 list-decimal space-y-0.5 pl-5"><li>On a computer, open the chat in WhatsApp Web.</li><li>Select the messages and copy them.</li><li>Paste them in the box below. Only your client’s words are used.</li></ol>
+                      <div className="mt-2.5 flex flex-wrap gap-2"><a href="https://web.whatsapp.com" target="_blank" rel="noopener noreferrer" className="btn-main">Open WhatsApp Web<ExternalLink size={17} aria-hidden="true" /></a><button type="button" className="btn-line" onClick={() => write(CHAT_SAMPLE)}>Try an example chat</button></div>
+                      <p className="mt-3 border-t border-line pt-3">On a phone, or for a long chat: in WhatsApp choose <b className="font-semibold">Export chat</b>, then <b className="font-semibold">Without media</b>.</p>
+                      <button type="button" className="btn-quiet -ml-2 min-h-11" onClick={() => file.current?.click()}><FileText size={17} aria-hidden="true" />Choose exported file</button></div>}
                     <textarea id="request" ref={box} value={text} disabled={!ready} onChange={(e) => { if (use && e.target.value) { setText(e.target.value); setError(null); } else write(e.target.value); }}
                       onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) void run(); }}
                       placeholder="Paste the email, WhatsApp chat or notes, exactly as the client wrote them" aria-describedby="request-help" aria-invalid={!!error && !error.offerBasic}

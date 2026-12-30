@@ -354,7 +354,14 @@ test("from a WhatsApp chat, only the client’s words are sent and can prove som
   let sent = "";
   page.on("request", (r) => { if (r.url().endsWith("/api/analyze")) sent = r.postDataJSON().request; });
   await page.goto("/");
-  await page.getByRole("button", { name: "Use a WhatsApp chat" }).click();
+  await page.getByRole("button", { name: "Paste or import a WhatsApp chat" }).click();
+  const web = page.getByRole("link", { name: "Open WhatsApp Web" });
+  await expect(web).toHaveAttribute("href", "https://web.whatsapp.com");
+  await expect(web).toHaveAttribute("rel", "noopener noreferrer");
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Choose exported file" }).click();
+  await chooser;
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/chat-help-${test.info().project.name}.png` });
   await sound(page, "Chat help");
   await page.getByRole("button", { name: "Try an example chat" }).click();
   await page.getByRole("button", { name: "Test this project" }).click();
