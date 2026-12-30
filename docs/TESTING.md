@@ -4,8 +4,8 @@ Unit tests, browser tests, types, lint and build: 30 December 2026. Real AI test
 
 | Check | Result |
 |---|---|
-| Unit tests (`npm test`) | 224 of 224 passed |
-| Browser tests (`npm run test:e2e`) | 44 of 44 passed: 22 workflows on desktop and phone sizes in Chromium |
+| Unit tests (`npm test`) | 247 of 247 passed |
+| Browser tests (`npm run test:e2e`) | 46 of 46 passed: 23 workflows on desktop and phone sizes in Chromium |
 | Real AI, first messages | 6 of 6 passed |
 | Real AI, client replies | 6 of 6 passed |
 | Real AI, 40 labelled questions | 21 of 21 open questions stayed open, 19 of 19 answered questions were settled |
@@ -82,6 +82,7 @@ On 30 December we went through a fresh copy of the project looking for ways to g
 | Nobody can agree to a line that a later answer put in doubt | Unit, browser |
 | History of own changes, and a backup opened in another browser | Unit, browser |
 | WhatsApp chats: five formats, zip export, system lines, long chats, own words never sent | Unit, browser |
+| WhatsApp sharing: number check, exact text after encoding, link with and without a number, own number only by choice | Unit, browser |
 | The record of AI steps, and what the code refused | Unit, browser |
 | Hidden instructions in messages and replies | Unit, real AI |
 | Replies: numbered, changed mind, unsure, two sides, Hinglish | Unit, real AI |
@@ -93,5 +94,6 @@ On 30 December we went through a fresh copy of the project looking for ways to g
 - Real freelancers and clients
 - The public deployment and a hosted Postgres
 - Groq as the only provider
+- Sending a real WhatsApp message. The tests stop at the wa.me address, and WhatsApp's own server was asked once with example data: it accepted both forms and kept the text
 - Real phones, Safari and Firefox
 - Screen readers, beyond the automatic checks

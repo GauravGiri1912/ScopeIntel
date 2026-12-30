@@ -14,7 +14,7 @@ Built by team hg6962250 for the HackTheFuture hackathon (Agentic AI Engineer · 
 
 1. **Paste the client's message, or a whole WhatsApp chat.** From a chat, only the client's words count. AI reads them. Every point needs an exact quote, and code checks the quote.
 2. **The project is tested.** AI fits seven fixed kinds of everyday trouble to this project. A second AI step looks for the answer in the client's words. No real quote, no pass.
-3. **The client answers.** You choose the questions and send one link. The client taps answers on a phone, without an account. You can also paste an email.
+3. **The client answers.** You choose the questions and send one link, for example with "Share via WhatsApp", which opens WhatsApp with a message you check and send yourself. The client taps answers on a phone, without an account. You can also paste an email.
 4. **The same test runs again.** You see what is settled, what opened up again, and what else a change touches. Nothing enters the brief until you accept it.
 5. **You get a brief.** What is included, what is not, what costs extra, agreed behaviour, decisions and open points, ready to print or save as PDF, plus the conditions to paste under your price.
 6. **The client agrees to one version.** You type the price and send a link. They say yes with their name, or write what should change. When they ask for more later, code compares it with that version, and you decide: part of the price, extra work, or not now.
@@ -90,6 +90,8 @@ More: [architecture](docs/ARCHITECTURE.md) · [API](docs/API.md) · [deployment]
 - There are no accounts. A cookie ties projects to one browser, so another device can open them only from a backup file.
 - An agreement is a shared note with a name and a date, not a legal signature. Nobody checks who typed the name.
 - A late wish is compared with the agreed version by its words. The same wish in very different words can be missed, so the user always decides.
+- "Share via WhatsApp" opens WhatsApp with the message typed. The app cannot know whether it was sent, delivered or read, or whether a number uses WhatsApp.
+- Links made on your own computer (localhost) open only there. A client needs a deployed copy.
 - Anyone who has a client link can answer it, once.
 - Free AI plans allow few requests a minute, so many users at once will see "busy". Basic mode still works.
 - Google allows the free Gemini plan only for apps whose users are outside the EEA, Switzerland and the UK.
@@ -103,7 +105,7 @@ More: [architecture](docs/ARCHITECTURE.md) · [API](docs/API.md) · [deployment]
 
 ## Privacy
 
-Messages go to our server and then to Google Gemini, or to Groq if Gemini is busy. On Gemini's free plan, Google may use the text to improve its products, and people may review it. Projects are stored in our database until you delete them. The client's page shows only the title, your name and the questions and guesses you chose, or the version and price you ask them to agree to. A backup file holds your clients' messages, so keep it safe. ScopeIntel never contacts a client.
+Messages go to our server and then to Google Gemini, or to Groq if Gemini is busy. On Gemini's free plan, Google may use the text to improve its products, and people may review it. Projects are stored in our database until you delete them. The client's page shows only the title, your name and the questions and guesses you chose, or the version and price you ask them to agree to. A backup file holds your clients' messages, so keep it safe. ScopeIntel never contacts a client. A client's phone number is saved only in your browser, and your own number appears on the client's page only if you switch that on.
 
 ## Team and disclosure
 

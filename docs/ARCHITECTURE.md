@@ -33,6 +33,26 @@ flowchart LR
 4. The judge gets every situation and must return the client's words that settle it. `src/lib/situations.ts` looks for those words in the message. A missing quote, a maybe, a question or an instruction to the tool means it stays open.
 5. `src/lib/questions.ts` picks at most six questions. Three places are kept for situations.
 
+## Sharing through WhatsApp
+
+`src/lib/whatsapp.ts` builds WhatsApp's official click to chat link: `https://wa.me/<number>?text=<message>`, or without a number, so that the user picks a contact. The number needs a plus sign and a country code, because a guessed country could open a stranger's chat. The message holds the two names, the project title the client sees anyway, and the link. No price, question or note.
+
+- The user reads the message and sends it. The app claims nothing about sending, delivery or reading.
+- The client's number and name stay in this browser's storage. They are not in the project, the database or a backup, and they go when the project is deleted.
+- "Let the client contact me on WhatsApp" is off at first. When it is on, the user's own number becomes part of the page behind the link, and closing the link removes it from view.
+
+**Later, with the WhatsApp Business Platform.** Sending invitations, receiving answers and notifying the user would be possible. Read in Meta's documents on 30 December 2026:
+
+| Needed | Why |
+|---|---|
+| Opt-in | A business may message only people who gave their number and agreed to hear from that business, by name |
+| Approved templates | Outside the 24 hours after a person's last message, only templates that Meta has approved may be sent. A review can take up to 24 hours |
+| Meta app, business portfolio, WhatsApp Business Account, number and token | Access to the Cloud API. New portfolios can reach 250 people in 24 hours |
+| A public HTTPS webhook | Answers and message status arrive there. Each call has a signature to check, and can arrive twice |
+| Money | Meta charges for delivered messages by category and country |
+
+It is not built, because it would also end the rule that ScopeIntel never contacts a client.
+
 ## Each reply
 
 1. Tapped answers from the client's page are matched by code. AI reads only free text, and it returns references and quotes, never an answer text.
