@@ -44,20 +44,23 @@ export default function About() {
         <H>When the client answers</H>
         <p>The client opens your link and taps answers, or you paste their email. Code checks that the words are really there and that a maybe is not taken as a yes. You see what each answer changes and what else it touches. Nothing enters the brief until you accept it.</p>
 
+        <H>After the client agrees</H>
+        <p>You can send one version of the brief, with a price you type yourself. The client says yes with their name, or writes what should change. That version never changes afterwards. When the client writes again, code compares each new wish with it and shows the line it found. You decide: part of the agreed price, extra work, or not now. It is a shared note, not a signed contract.</p>
+
         <H id="privacy">Your data</H>
         <ul className="list-disc space-y-2 pl-5">
-          <li>There are no accounts. A random key in a browser cookie connects you to your projects, so clearing cookies means losing access to the online copy.</li>
+          <li>There are no accounts. A random key in a browser cookie connects you to your projects, so clearing cookies means losing access to the online copy. On the Projects page you can save a backup file and open it in another browser.</li>
           <li>Projects are saved in this browser and in our database. Deleting a project deletes its online copy, its link and the client’s answers.</li>
-          <li>The client’s page shows the project title, your name if you give one, and the questions and guesses you chose. It shows nothing else. Anyone who has the link can open it.</li>
+          <li>The client’s page shows the project title, your name if you give one, and the questions and guesses you chose. An agreement page shows the lines of that version and the price instead. Neither shows anything else. Anyone who has the link can open it.</li>
           <li>Messages are sent to Google Gemini, or to Groq when Gemini is busy. We use Gemini’s free plan, so Google may use the text to improve its products and people may review it. Remove names and private details first.</li>
           <li>ScopeIntel never contacts your client.</li>
         </ul>
 
         <H>Known limits</H>
-        <ul className="list-disc space-y-2 pl-5"><li>It works best with messages in English about websites, apps and software.</li><li>The checks are strict, so a clear point is sometimes marked unclear.</li><li>The situations are chosen by AI. Two runs on the same message can choose different ones, and a gap can be missed.</li><li>“This also touches” finds lines with the same words, date or amount. The AI adds a few guesses, marked as something to check.</li><li>It reads pasted text only, not PDF or Word files.</li></ul>
+        <ul className="list-disc space-y-2 pl-5"><li>It works best with messages in English about websites, apps and software.</li><li>The checks are strict, so a clear point is sometimes marked unclear.</li><li>The situations are chosen by AI. Two runs on the same message can choose different ones, and a gap can be missed.</li><li>“This also touches” finds lines with the same words, date or amount. The AI adds a few guesses, marked as something to check.</li><li>A later wish is compared with the agreed version by its words. The same wish in very different words can be missed, so read the line yourself.</li><li>It reads pasted text only, not PDF or Word files.</li></ul>
 
         <H>Planned for Round 3, not built yet</H>
-        <ul className="list-disc space-y-2 pl-5"><li><b>Documents:</b> read PDF and Word files, with the page behind every point.</li><li><b>Agreed version:</b> the client signs off one version, and later wishes are compared with it as change requests.</li><li><b>Your usual terms:</b> remember how you normally handle refunds, updates and changes, and propose that first.</li></ul>
+        <ul className="list-disc space-y-2 pl-5"><li><b>Documents:</b> read PDF and Word files, with the page behind every point.</li><li><b>Accounts:</b> open your projects on every device, without a backup file.</li><li><b>Your usual terms:</b> remember how you normally handle refunds, updates and changes, and propose that first.</li></ul>
 
         <H>Who made this</H>
         <p>Team hg6962250, Gaurav Giri and Hemant Gupta, for the HackTheFuture hackathon. In Round 1 it was planned under the name BriefReady. AI coding tools were used for research, design, writing and programming. They are named in our submission document. Fonts: Bricolage Grotesque, Instrument Sans and Hind, under the SIL Open Font License.</p>

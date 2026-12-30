@@ -4,7 +4,7 @@ import { ClientForm } from "@/components/client-form";
 import { getDb } from "@/lib/server/db";
 import { openClientPage, type ClientView } from "@/lib/server/projects";
 
-export const metadata: Metadata = { title: { absolute: "A few questions about your project" }, robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: { absolute: "About your project" }, robots: { index: false, follow: false } };
 
 export default async function Page({ params }: { params: Promise<{ token: string }> }) {
   await connection();

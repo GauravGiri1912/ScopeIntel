@@ -1,5 +1,6 @@
 "use client";
-import { Check, Plus } from "lucide-react";
+import { Check, Pencil, Plus } from "lucide-react";
+import { useState } from "react";
 import { newId } from "@/lib/assemble";
 import { CATEGORY_LABEL, PRIORITY_LABEL, sectionText } from "@/lib/output";
 import type { Brief, Deliverable, Requirement } from "@/lib/schema";
@@ -11,6 +12,8 @@ import { Answer, OriginTag, Proof, ViewTitle } from "./parts";
 export function ScopeView() {
   const { b, change, act, show } = useProject();
   const { target } = useHash();
+  // Categories and bins are needed rarely, so they stay out of the way of reading.
+  const [editing, setEditing] = useState(false);
   const pick = (id: string) => {
     if (b.checks.some((c) => c.id === id) || id.startsWith("dec-")) return go("checks", id);
     if (target === id) { const el = reveal(id); el?.scrollIntoView({ block: "center" }); el?.animate?.([{ backgroundColor: "#fff4bd" }, { backgroundColor: "transparent" }], 1500); } else go("scope", id);
@@ -19,7 +22,8 @@ export function ScopeView() {
   const copy = (id: Parameters<typeof sectionText>[1], what: string) => <CopyButton what={what} text={() => sectionText(b, id)} />;
   return (
     <>
-      <ViewTitle title="Scope" intro="Everything here comes from the client’s words. Click a yellow quote to see it in the message. You can edit every line." />
+      <ViewTitle title="Scope" intro="Everything here comes from the client’s words. Click a yellow quote to see it in the message, or click a line to reword it." >
+        <button type="button" className="btn-line" aria-pressed={editing} onClick={() => setEditing(!editing)}>{editing ? <Check size={18} aria-hidden="true" /> : <Pencil size={18} aria-hidden="true" />}{editing ? "Done" : "Remove or sort lines"}</button></ViewTitle>
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_23rem] xl:items-start">
         <div className="max-h-[45vh] xl:sticky xl:top-6 xl:order-2 xl:max-h-[calc(100dvh-3rem)] [&>section]:max-h-[inherit]"><SourcePane onPick={pick} /></div>
         <div className="min-w-0 space-y-6">
@@ -31,8 +35,8 @@ export function ScopeView() {
                   <Answer label={`Answer for: ${c.summary}`} placeholder="Which one is right?" value={c.resolution} onChange={(resolution) => change((x) => ({ ...x, contradictions: x.contradictions.map((y) => (y.id === c.id ? { ...y, resolution, resolvedBy: null } : y)) }))} /></div></li>))}</ul></Section>}
 
           <Section id="requirements" title="What the client asked for" intro="Confirmed means the client wrote it and our code found the exact words." action={copy("requirements", "requirements")}>
-            {unclear.length > 0 && <Group mark="unclear" title="Unclear" n={unclear.length}>{unclear.map((r) => <RequirementRow key={r.id} r={r} />)}</Group>}
-            <Group mark="confirmed" title="Confirmed" n={confirmed.length} empty="Nothing in this message is firm and clear enough to confirm.">{confirmed.map((r) => <RequirementRow key={r.id} r={r} />)}</Group>
+            {unclear.length > 0 && <Group mark="unclear" title="Unclear" n={unclear.length}>{unclear.map((r) => <RequirementRow key={r.id} r={r} editing={editing} />)}</Group>}
+            <Group mark="confirmed" title="Confirmed" n={confirmed.length} empty="Nothing in this message is firm and clear enough to confirm.">{confirmed.map((r) => <RequirementRow key={r.id} r={r} editing={editing} />)}</Group>
             <AddButton onClick={() => change((x) => ({ ...x, requirements: [...x.requirements, { id: newId("req"), text: "", category: "functional", status: "confirmed", evidence: null, note: "", origin: "user" }] }))}>Add a requirement</AddButton>
           </Section>
 
@@ -53,7 +57,7 @@ export function ScopeView() {
             <AddButton onClick={() => change((x) => ({ ...x, ambiguities: [...x.ambiguities, { id: newId("amb"), phrase: "", explanation: "", why: "", meanings: [], evidence: null, origin: "user", answer: "", answeredBy: null }] }))}>Add a vague phrase</AddButton>
           </Section>
 
-          <Deliverables />
+          <Deliverables editing={editing} />
           <GateLog b={b} />
         </div>
       </div>
@@ -65,7 +69,7 @@ const Group = ({ mark, title, n, empty, children }: { mark: Mark; title: string;
   <div className="mb-5"><h3 className="flex items-center gap-2 border-b border-line pb-2 text-lg font-bold"><StatusMark kind={mark} />{title}<span className="font-sans text-base font-normal text-muted tabular-nums">{n}</span></h3>{n === 0 && empty ? <p className="py-3 text-soft">{empty}</p> : <ul className="divide-y divide-line">{children}</ul>}</div>
 );
 
-function RequirementRow({ r }: { r: Requirement }) {
+function RequirementRow({ r, editing }: { r: Requirement; editing: boolean }) {
   const { change, act } = useProject();
   const set = (p: Partial<Requirement>) => change((x) => ({ ...x, requirements: x.requirements.map((y) => (y.id === r.id ? { ...y, ...p } : y)) }));
   const mine = r.origin === "user" ? ("user" as const) : ("edited" as const);
@@ -74,15 +78,15 @@ function RequirementRow({ r }: { r: Requirement }) {
       <div className="min-w-0 basis-full space-y-1 sm:flex-1 sm:basis-auto"><Editable className="font-semibold" label="Requirement" value={r.text} placeholder="Describe the requirement" onChange={(text) => set({ text, origin: mine })} />
         {r.evidence && <Proof e={r.evidence} />}{r.note && <p className="text-[0.9375rem] text-soft">{r.note}</p>}
         <div className="flex flex-wrap items-center gap-2">{r.status === "unclear" && <button type="button" className="btn-quiet -ml-2" onClick={() => act("Marked as settled", (x) => ({ ...x, requirements: x.requirements.map((y) => (y.id === r.id ? { ...y, status: "confirmed", origin: mine, note: "You marked this as settled." } : y)) }))}><Check size={16} aria-hidden="true" />I know this is settled</button>}<OriginTag o={r.origin} /></div></div>
-      <Select label={`Category of ${r.text}`} value={r.category} options={CATEGORY_LABEL} onChange={(category) => set({ category })} />
-      <RemoveButton what={r.text || "requirement"} onClick={() => act("Removed a requirement", (x) => ({ ...x, requirements: x.requirements.filter((y) => y.id !== r.id) }))} />
+      {(editing || !r.text.trim()) && <><Select label={`Category of ${r.text}`} value={r.category} options={CATEGORY_LABEL} onChange={(category) => set({ category })} />
+      <RemoveButton what={r.text || "requirement"} onClick={() => act("Removed a requirement", (x) => ({ ...x, requirements: x.requirements.filter((y) => y.id !== r.id) }))} /></>}
     </li>
   );
 }
 
 const DELIVERABLE_LABEL: Record<Deliverable["category"], string> = { design: "Design", build: "Build", content: "Content", integration: "Connections", testing: "Testing", launch: "Launch" };
 const BASIS = { requested: "Asked for by the client", user: "Added by you", suggested: "Suggested by AI, not requested" } as const;
-function Deliverables() {
+function Deliverables({ editing }: { editing: boolean }) {
   const { b, change } = useProject();
   const add = (text: string, from?: string) => change((x) => ({ ...x, suggestions: x.suggestions.filter((y) => y.id !== from), deliverables: [...x.deliverables, { id: newId("del"), text, category: "build", priority: from ? "low" : "medium", basis: "user", evidence: null, done: false, flag: "" }] }));
   return (
@@ -90,7 +94,7 @@ function Deliverables() {
       {(["requested", "user", "suggested"] as const).map((basis) => {
         const items = b.deliverables.filter((d) => d.basis === basis);
         if (!items.length && basis !== "requested") return null;
-        return <div key={basis} className="mb-4"><h3 className="border-b border-line pb-2 text-lg font-bold">{BASIS[basis]}</h3>{items.length === 0 && <p className="py-3 text-soft">The client did not name anything specific to hand over.</p>}<ul className="divide-y divide-line">{items.map((d) => <DeliverableRow key={d.id} d={d} />)}</ul></div>;
+        return <div key={basis} className="mb-4"><h3 className="border-b border-line pb-2 text-lg font-bold">{BASIS[basis]}</h3>{items.length === 0 && <p className="py-3 text-soft">The client did not name anything specific to hand over.</p>}<ul className="divide-y divide-line">{items.map((d) => <DeliverableRow key={d.id} d={d} editing={editing} />)}</ul></div>;
       })}
       <AddButton onClick={() => add("")}>Add a deliverable</AddButton>
       {b.suggestions.length > 0 && <div className="mt-4 rounded-xl bg-canvas px-4 py-3.5"><h3 className="text-lg font-bold">Ideas you could offer</h3><p className="text-sm text-soft">Made by AI. Not part of the brief unless you add them.</p>
@@ -98,7 +102,7 @@ function Deliverables() {
     </Section>
   );
 }
-function DeliverableRow({ d }: { d: Deliverable }) {
+function DeliverableRow({ d, editing }: { d: Deliverable; editing: boolean }) {
   const { change, act } = useProject();
   const set = (p: Partial<Deliverable>) => change((x) => ({ ...x, deliverables: x.deliverables.map((y) => (y.id === d.id ? { ...y, ...p } : y)) }));
   return (
@@ -107,8 +111,8 @@ function DeliverableRow({ d }: { d: Deliverable }) {
       <div className="min-w-0 flex-1 basis-40"><div className={d.done ? "text-muted line-through" : ""}><Editable className="font-semibold" label="Deliverable" value={d.text} placeholder="What will you hand over?" onChange={(text) => set({ text })} /></div>
         {d.evidence && <Proof e={d.evidence} />}
         {d.flag && <p className="mt-1.5 rounded-lg bg-ask-soft px-3 py-2 text-[0.9375rem]">{d.flag} <button type="button" className="font-bold underline underline-offset-2" onClick={() => set({ flag: "" })}>Checked, keep it</button></p>}</div>
-      <div className="flex shrink-0 items-center gap-1.5 max-sm:pl-9"><Select label={`Type of ${d.text}`} value={d.category} options={DELIVERABLE_LABEL} onChange={(category) => set({ category })} /><Select label={`Priority of ${d.text}`} value={d.priority} options={PRIORITY_LABEL} onChange={(priority) => set({ priority })} />
-        <RemoveButton what={d.text || "deliverable"} onClick={() => act("Removed a deliverable", (x) => ({ ...x, deliverables: x.deliverables.filter((y) => y.id !== d.id) }))} /></div>
+      {(editing || !d.text.trim()) && <div className="flex shrink-0 items-center gap-1.5 max-sm:pl-9"><Select label={`Type of ${d.text}`} value={d.category} options={DELIVERABLE_LABEL} onChange={(category) => set({ category })} /><Select label={`Priority of ${d.text}`} value={d.priority} options={PRIORITY_LABEL} onChange={(priority) => set({ priority })} />
+        <RemoveButton what={d.text || "deliverable"} onClick={() => act("Removed a deliverable", (x) => ({ ...x, deliverables: x.deliverables.filter((y) => y.id !== d.id) }))} /></div>}
     </li>
   );
 }

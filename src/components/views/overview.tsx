@@ -1,5 +1,6 @@
 "use client";
 import { ArrowRight } from "lucide-react";
+import { baseline, CHOICE, latest, requestLine, sinceAgreed, VERDICT } from "@/lib/agreed";
 import { firstQuestions } from "@/lib/questions";
 import { openAssumptions } from "@/lib/assumptions";
 import { beforeAfter } from "@/lib/output";
@@ -21,6 +22,10 @@ function nextStep(b: Brief, answered: boolean): { title: string; text: string; b
   if (answered) return null;
   if (review) return { title: `Review ${review} ${review === 1 ? "point" : "points"} from your client`, text: "Nothing enters the brief until you accept it.", button: "Review the answers", view: "client", target: "round" };
   if (b.share) return { title: "Waiting for your client", text: "Send them the link if you have not done it yet. Their answers appear here.", button: "Open the link", view: "client" };
+  const v = latest(b), base = baseline(b);
+  if (v?.share) return { title: `Waiting for a yes to version ${v.n}`, text: "Send your client the link if you have not done it yet. The answer appears on the brief.", button: "Open the link", view: "brief", target: "agree" };
+  if (v?.state === "issue") return { title: "Your client wants something changed", text: "Read the note, change the brief, and send a new version.", button: "Read the note", view: "brief", target: "agree" };
+  if (base) return sinceAgreed(b).length ? { title: "Get a yes to what changed", text: `The brief is different from version ${base.n}, which your client agreed to.`, button: "See what changed", view: "brief", target: "agree" } : { title: `Version ${base.n} is agreed`, text: "If your client writes again, paste the message. New wishes are compared with what you agreed.", button: "Paste a new message", view: "client", target: "reply" };
   if (b.replies.length && readiness(b).level !== "blocked") return { title: "You can write your offer now", text: ask ? `${ask} smaller ${ask === 1 ? "question is" : "questions are"} left. They are listed in the brief, and you can still ask them.` : "Read the brief once more, then print it or save it as a PDF.", button: "Open the brief", view: "brief" };
   if (ask || assumed) return { title: ask ? `Ask your client ${ask} ${ask === 1 ? "question" : "questions"}` : "Check your assumptions with the client", text: "They answer on a simple page, without an account. Then the same test runs again.", button: "Choose and send", view: "client" };
   return { title: "Your brief is ready to send", text: "Read it once more, then print it or save it as a PDF.", button: "Open the brief", view: "brief" };
@@ -108,18 +113,23 @@ function Matrix() {
 const KIND = { answer: "Answered", change: "Changed", new: "New request" } as const;
 export function Changes() {
   const { b } = useProject();
-  if (!b.history.length) return null;
-  const all = b.history.toReversed(), big = all.filter((h) => h.kind !== "answer"), small = all.filter((h) => h.kind === "answer");
+  if (!b.history.length && !b.log.length && !b.requests.length) return null;
+  const when = (s: string) => new Date(s).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+  // A late wish is told once, with what was decided about it.
+  const told = (h: Brief["history"][number]) => h.kind === "new" && !h.effects.length && b.requests.some((r) => r.reply === h.reply && r.quote === h.evidence.quote);
+  const all = b.history.filter((h) => !told(h)).toReversed(), big = all.filter((h) => h.kind !== "answer"), small = all.filter((h) => h.kind === "answer");
   const row = (h: Brief["history"][number]) => (
-        <li key={h.id} data-testid="history" className="grid gap-x-6 gap-y-1 py-4 sm:grid-cols-[8rem_1fr]"><p className="text-sm text-muted">{replyLabel(b, h.reply)}<br />{new Date(h.at).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}</p>
+        <li key={h.id} data-testid="history" className="grid gap-x-6 gap-y-1 py-4 sm:grid-cols-[8rem_1fr]"><p className="text-sm text-muted">{replyLabel(b, h.reply)}<span className="block">Accepted by you, {when(h.at)}</span></p>
           <div className="min-w-0"><p><b>{KIND[h.kind]}:</b> {h.kind === "new" ? h.after : h.label}</p>
             {h.before && <p className="text-soft">Before: <del>{h.before}</del></p>}
             {h.kind === "answer" && h.after !== h.evidence.quote && <p className="font-semibold">{h.after}</p>}<Proof e={h.evidence} />
             <Effects list={h.effects} /></div></li>);
   return (
-    <Section id="changes" title="What changed, and why" intro="Only points you accepted.">
+    <Section id="changes" title="Decision history" intro="What your client decided, what you decided, and when.">
+      {b.requests.length > 0 && <><h3 className="border-b border-line pb-2 font-bold">Asked for after the agreement</h3><ul className="mb-4 divide-y divide-line">{b.requests.toReversed().map((r) => <li key={r.id} data-testid="request" className="grid gap-x-6 gap-y-1 py-3 sm:grid-cols-[8rem_1fr]"><p className="text-sm text-muted">Version {r.version}<span className="block">{when(r.at)}</span></p><div className="min-w-0"><p><b>{CHOICE[r.choice]}:</b> {requestLine(r)}</p>{r.quote && <p><span className="said">{r.quote}</span></p>}<p className="text-[0.9375rem] text-soft">{VERDICT[r.verdict]}{r.line && `: “${r.line}”`}</p></div></li>)}</ul></>}
       {big.length > 0 && <ol className="divide-y divide-line">{big.map(row)}</ol>}
       {small.length > 0 && <details open={!big.length && small.length < 4} className={big.length ? "border-t border-line pt-2" : ""}><summary className="min-h-11 content-center font-semibold">{small.length} {small.length === 1 ? "answer" : "answers"} accepted</summary><ol className="divide-y divide-line">{small.map(row)}</ol></details>}
+      {b.log.length > 0 && <details className="border-t border-line pt-2"><summary className="min-h-11 content-center font-semibold">{plural(b.log.length, "change")} you made yourself</summary><ol className="divide-y divide-line">{b.log.toReversed().map((x) => <li key={x.id} data-testid="own-change" className="grid gap-x-6 gap-y-1 py-3 sm:grid-cols-[8rem_1fr]"><p className="text-sm text-muted">{when(x.at)}</p><div className="min-w-0 break-words"><p className="font-semibold">{x.what}</p>{x.before && <p className="text-soft">Before: <del>{x.before}</del></p>}{x.after && <p>{x.after}</p>}</div></li>)}</ol></details>}
     </Section>
   );
 }

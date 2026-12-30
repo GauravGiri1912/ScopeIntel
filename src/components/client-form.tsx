@@ -5,6 +5,8 @@ import { ApiError, sendAnswers } from "@/lib/client-api";
 import { AGREE, DISAGREE } from "@/lib/reply";
 import type { Answers, ClientPage, ClientView } from "@/lib/server/projects";
 
+import { AgreeDone, AgreeForm } from "./agree-form";
+
 type Entry = { mode: "option" | "own" | "unsure"; text: string };
 const filled = (e?: Entry) => !!e && (e.mode === "unsure" || e.text.trim() !== "");
 
@@ -13,7 +15,8 @@ export function ClientForm({ token, view }: { token: string; view: ClientView })
   const [sent, setSent] = useState<Answers | null>(view.state === "answered" ? view.answers : null);
   return (
     <main id="main" className="mx-auto min-h-dvh max-w-2xl px-4 pt-8 pb-28 sm:pt-14">
-      {view.state === "gone" ? <Gone /> : sent ? <Thanks page={view.page} answers={sent} /> : <Form token={token} page={view.page} onSent={setSent} />}
+      {view.state === "gone" ? <Gone /> : view.page.agree ? (sent ? <AgreeDone page={view.page} agree={view.page.agree} answers={sent} /> : <AgreeForm token={token} page={view.page} agree={view.page.agree} onSent={setSent} />)
+        : sent ? <Thanks page={view.page} answers={sent} /> : <Form token={token} page={view.page} onSent={setSent} />}
       <p className="mt-12 text-center text-sm text-muted">Sent with ScopeIntel</p>
     </main>
   );

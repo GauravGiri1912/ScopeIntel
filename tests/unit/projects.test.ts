@@ -2,7 +2,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { basicBrief } from "@/lib/basic";
 import { getDb, type Db } from "@/lib/server/db";
-import { answerShare, closeShare, createShare, deleteProject, hash, listProjects, openClientPage, saveProject, shareStatus, underLimit } from "@/lib/server/projects";
+import { AnswersSchema, answerShare, closeShare, createShare, deleteProject, hash, listProjects, openClientPage, PageSchema, saveProject, shareStatus, underLimit } from "@/lib/server/projects";
 
 let db: Db;
 beforeAll(async () => { process.env.LOCAL_DB_DIR = "memory://"; delete process.env.DATABASE_URL; delete process.env.VERCEL; db = (await getDb())!; }, 60_000);
@@ -40,6 +40,18 @@ describe("client links", () => {
     expect(await answerShare(db, s.token, answers)).toBe(false);
     expect(await shareStatus(db, "b1", b.id, s.id)).toMatchObject({ status: "answered", answers });
     expect(await shareStatus(db, "someone else", b.id, s.id)).toBeNull();
+  });
+  it("an agreement page needs a clear yes or no with a name, and a no needs a reason", () => {
+    const base = { title: "Bakery", from: "", questions: [], assumptions: [] };
+    const agree = { n: 1, price: "", groups: [{ title: "What is included", lines: [{ label: "", text: "Online orders" }] }], changes: [] };
+    expect(PageSchema.safeParse(base).success).toBe(false);
+    expect(PageSchema.safeParse({ ...base, agree }).success).toBe(true);
+    expect(PageSchema.safeParse({ ...page, agree }).success, "questions and an agreement never share a page").toBe(false);
+    const say = (a: object, extra = "") => AnswersSchema.safeParse({ answers: [], extra, agree: a }).success;
+    expect(say({ ok: true, name: "Priya" })).toBe(true);
+    expect(say({ ok: true, name: " " })).toBe(false);
+    expect(say({ ok: false, name: "Priya" })).toBe(false);
+    expect(say({ ok: false, name: "Priya" }, "No blog")).toBe(true);
   });
   it("store only a hash of the token", async () => {
     const b = await make("b2");

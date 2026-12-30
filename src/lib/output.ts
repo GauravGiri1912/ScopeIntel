@@ -39,19 +39,35 @@ export function readBack(b: Brief): string {
 }
 export const messageOf = (b: Brief) => b.message ?? readBack(b);
 
+/** Extra work with the price and time the user typed. */
+const requestText = (b: Brief, r: Requirement) => {
+  const q = b.requests.find((x) => x.choice === "extra" && x.quote === r.evidence?.quote && x.reply === (r.evidence?.msg ?? ""));
+  const cost = [q?.price, q?.time].filter(Boolean).join(", ");
+  return cost ? `${r.text.replace(/[.!]$/, "")} (${cost})` : r.text;
+};
+
 /** What the brief lists where. Budgets, dates and facts about the client are never shown as things to build. */
 export function briefParts(b: Brief) {
   const lines = b.requirements.filter((r) => r.status === "confirmed" && r.text.trim());
-  const decided = b.decisions.filter((d) => d.status === "confirmed");
+  const decided = b.decisions.filter((d) => d.status === "confirmed"), work = b.deliverables.filter((d) => d.text.trim());
   const same = (r: Requirement) => decided.some((d) => d.evidence && r.evidence && d.evidence.msg === r.evidence.msg && overlaps(d.evidence, r.evidence));
   const settled = (id: "budget" | "deadline", r: Requirement, words: RegExp) => decided.some((d) => d.id === id) && words.test(r.text);
   const limit = (r: Requirement) => r.category === "constraint" || r.category === "stakeholder";
+  const included = lines.filter((r) => !r.extra && !limit(r) && r.category !== "exclusion");
   return {
-    included: lines.filter((r) => !limit(r) && r.category !== "exclusion"),
+    included,
     // A budget, a date or a person that is already listed as decided is not repeated.
-    background: lines.filter((r) => limit(r) && !same(r) && !settled("budget", r, /\bbudget\b/i) && !settled("deadline", r, /\b(?:ready|launch\w*|deadline|live)\b/i)),
-    excluded: lines.filter((r) => r.category === "exclusion"),
-    decided,
+    background: lines.filter((r) => !r.extra && limit(r) && !same(r) && !settled("budget", r, /\bbudget\b/i) && !settled("deadline", r, /\b(?:ready|launch\w*|deadline|live)\b/i)),
+    excluded: lines.filter((r) => !r.extra && r.category === "exclusion"),
+    /** Meanings that no decision repeats. */
+    vague: b.ambiguities.filter((a) => a.answer.trim() && !decided.some((d) => d.evidence && a.answeredBy && d.evidence.msg === a.answeredBy.msg && overlaps(d.evidence, a.answeredBy))),
+    handover: work.filter((d) => (d.basis === "suggested" ? d.terms === "in" : !d.terms || d.terms === "in")),
+    /** Work the client did not mention, and nobody has decided about. */
+    undecided: work.filter((d) => d.basis === "suggested" && !d.terms),
+    out: work.filter((d) => d.terms === "out"),
+    extra: [...lines.filter((r) => r.extra).map((r) => ({ id: r.id, text: requestText(b, r) })), ...work.filter((d) => d.terms === "extra").map((d) => ({ id: d.id, text: d.text }))],
+    // Features and pages are listed as included with the same words, so they are not said twice.
+    decided: decided.filter((d) => !((d.id === "features" || d.id === "pages") && included.some((r) => r.evidence && d.evidence && r.evidence.msg === d.evidence.msg && overlaps(r.evidence, d.evidence)))),
     behaves: b.checks.filter(isSeen),
   };
 }
@@ -96,12 +112,15 @@ export function sectionText(b: Brief, id: SectionId): string {
       break;
     case "deliverables": {
       const group = (basis: string[], title: string) => {
-        const items = b.deliverables.filter((d) => basis.includes(d.basis) && d.text.trim());
+        const items = b.deliverables.filter((d) => basis.includes(d.basis) && d.text.trim() && d.terms !== "out" && d.terms !== "extra");
         if (items.length) lines.push(`### ${title}`, ...items.map((d) => `- [${d.done ? "x" : " "}] ${d.text} (${PRIORITY_LABEL[d.priority]} priority)${d.basis === "user" ? " [added by you]" : ""}${d.flag ? `\n  Check: ${d.flag}` : ""}`), "");
       };
       group(["requested"], "Asked for by the client");
       group(["user"], "Added by you");
       group(["suggested"], "Suggested work, not requested");
+      const { out, extra } = briefParts(b);
+      if (out.length) lines.push("### Not included", ...out.map((d) => `- ${d.text}`), "");
+      if (extra.length) lines.push("### Extra work, priced separately", ...extra.map((x) => `- ${x.text}`), "");
       break;
     }
     case "questions":
@@ -136,10 +155,13 @@ export function briefText(b: Brief): string {
   return [head, ...review, ...body].join("\n\n") + "\n";
 }
 
-/** The lines that protect a price while points are open. Empty when nothing is open. */
+/** The lines that protect a price: what is not included, what is assumed and what is open. Empty when there is nothing to say. */
 export function offerConditions(b: Brief): string {
-  const assumed = openAssumptions(b), open = openQuestions(b);
+  const assumed = openAssumptions(b), open = openQuestions(b), { excluded, out, extra } = briefParts(b);
   const parts: string[] = [];
+  const no = [...excluded, ...out];
+  if (no.length) parts.push(["Not included in this price:", ...no.map((x) => `- ${dot(x.text)}`)].join("\n"));
+  if (extra.length) parts.push(["Extra work, priced separately:", ...extra.map((x) => `- ${dot(x.text)}`)].join("\n"));
   if (assumed.length) parts.push(["This price assumes:", ...assumed.map((a) => `- ${dot(a.text)}`)].join("\n"));
   if (open.length) parts.push([`${assumed.length ? "These points are" : "This price is given while these points are"} not decided yet. If an answer adds work, the price or the date can change:`, ...open.map((q) => `- ${q.text.trim()}`)].join("\n"));
   return parts.join("\n\n");

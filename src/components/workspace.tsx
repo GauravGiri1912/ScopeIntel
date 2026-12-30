@@ -3,6 +3,8 @@ import { ClipboardCheck, FileText, FlaskConical, FolderOpen, LayoutDashboard, Lo
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { linkStatus, type LinkStatus } from "@/lib/client-api";
+import { latest, recordAnswer } from "@/lib/agreed";
+import { logOwn } from "@/lib/log";
 import { firstQuestions } from "@/lib/questions";
 import { readiness } from "@/lib/readiness";
 import { toReview } from "@/lib/review";
@@ -44,12 +46,12 @@ function Editor({ b }: { b: Brief }) {
   const [undo, setUndo] = useState<{ what: string; before: Brief } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   // Undo restores a snapshot, so any later edit must cancel it.
-  const change: Change = useCallback((f) => { setUndo(null); updateProject(b.id, f); }, [b.id]);
+  const change: Change = useCallback((f) => { setUndo(null); updateProject(b.id, (x) => logOwn(x, f(x))); }, [b.id]);
   const act = useCallback((what: string, f: (b: Brief) => Brief) => {
     setUndo({ what, before: b });
     clearTimeout(timer.current);
     timer.current = setTimeout(() => setUndo(null), 9000);
-    updateProject(b.id, f);
+    updateProject(b.id, (x) => logOwn(x, f(x)));
   }, [b]);
   const show = useCallback((e: Evidence) => {
     setFocus(e);
@@ -57,6 +59,7 @@ function Editor({ b }: { b: Brief }) {
     setTimeout(() => document.getElementById("active-quote")?.scrollIntoView({ block: "center" }), 60);
   }, []);
   const link = useClientLink(b, change);
+  useAgreementAnswer(b, change);
 
   useEffect(() => {
     if (!target) { scrollTo({ top: 0, behavior: "instant" }); return; }
@@ -104,9 +107,27 @@ function Editor({ b }: { b: Brief }) {
         </main>
       </div>
       {undo && <div role="status" className="rise no-print fixed inset-x-4 bottom-20 z-40 mx-auto flex max-w-md items-center justify-between gap-3 rounded-xl bg-ink py-2 pr-2 pl-4 text-white shadow-xl ring-1 ring-white/20 lg:bottom-6"><span className="truncate">{undo.what}</span>
-        <button type="button" className="btn text-marker hover:bg-white/10" onClick={() => { const { before } = undo; change(() => before); }}><Undo2 size={18} aria-hidden="true" />Undo</button></div>}
+        <button type="button" className="btn text-marker hover:bg-white/10" onClick={() => { const { before } = undo; setUndo(null); updateProject(b.id, () => before); }}><Undo2 size={18} aria-hidden="true" />Undo</button></div>}
     </ProjectContext>
   );
+}
+
+/** Takes over the client's yes or no to a version as soon as it is there. It is their own answer, so nothing has to be read or reviewed. */
+function useAgreementAnswer(b: Brief, change: Change) {
+  const v = latest(b), project = b.id, version = v?.id, share = v?.state === "draft" ? v.share?.id : undefined;
+  useEffect(() => {
+    if (!share || !version) return;
+    let on = true;
+    const look = async () => {
+      if (document.visibilityState !== "visible") return;
+      const s = await linkStatus(project, share).catch(() => null), a = s?.answers;
+      if (on && s?.status === "answered" && a?.agree) change((x) => recordAnswer(x, version, { ok: a.agree!.ok, name: a.agree!.name, note: a.extra, at: s.answeredAt ?? new Date().toISOString(), how: "link" }));
+    };
+    void look();
+    const t = setInterval(look, 8000);
+    document.addEventListener("visibilitychange", look);
+    return () => { on = false; clearInterval(t); document.removeEventListener("visibilitychange", look); };
+  }, [project, version, share, change]);
 }
 
 /** Looks for the client's answers while a link is open, and brings them in once, when the user asks. */

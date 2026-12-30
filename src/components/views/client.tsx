@@ -8,6 +8,7 @@ import { openAssumptions } from "@/lib/assumptions";
 import { DECISION } from "@/lib/decisions";
 import { linkText, messageOf, PRIORITY_LABEL } from "@/lib/output";
 import { firstQuestions, MAX_PICKED, openQuestions } from "@/lib/questions";
+import { baseline, compare, latest } from "@/lib/agreed";
 import { applyProposal, canSave, targetLabel } from "@/lib/reply";
 import { acceptCheck, refuseCheck, toReview } from "@/lib/review";
 import { pastedRound } from "@/lib/rounds";
@@ -16,18 +17,19 @@ import { runDiff } from "@/lib/situations";
 import { saveNow, useSaveState } from "@/lib/store";
 import { replyLabel, useProject } from "../project";
 import { AddButton, Confirm, CopyButton, Editable, Notice, RemoveButton, Section, StatusMark, Switch } from "../ui";
+import { ChangeNote, Compared, LateChoice } from "./agreed";
 import { Changes, Effects } from "./overview";
 import { OriginTag, Proof, ViewTitle } from "./parts";
 
 export function ClientView() {
   const { b } = useProject();
-  const reviewing = toReview(b).total > 0;
+  const reviewing = toReview(b).total > 0, agreeing = !!latest(b)?.share;
   return (
     <>
       <ViewTitle title="Client" intro="ScopeIntel never contacts your client. You choose what to ask, and you send it yourself." />
       <div className="space-y-6">
         <Round />
-        {b.share ? <OpenLink /> : reviewing ? <p className="rounded-xl bg-ask-soft px-4 py-3">Review the points above first. The questions that are left appear here after that.</p> : <Ask />}
+        {b.share ? <OpenLink /> : reviewing ? <p className="rounded-xl bg-ask-soft px-4 py-3">Review the points above first. The questions that are left appear here after that.</p> : agreeing ? <p className="rounded-xl bg-ask-soft px-4 py-3">Your client is looking at version {latest(b)!.n}. <a href="#brief/agree" className="font-semibold underline underline-offset-2">Close that link</a> if you want to ask more questions first.</p> : <Ask />}
         <PasteReply />
         <Changes />
       </div>
@@ -155,7 +157,9 @@ function Qr({ text }: { text: string }) {
 
 function PasteReply() {
   const { b, change } = useProject();
-  const [text, setText] = useState("");
+  const v = latest(b), base = baseline(b);
+  // What the client wrote on the agreement page is read here, like any other reply.
+  const [text, setText] = useState(v?.state === "issue" && !b.replies.some((r) => r.text === v.note) ? v.note : "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ text: string; basic: boolean } | null>(null);
   const abort = useRef<AbortController | null>(null);
@@ -172,7 +176,7 @@ function PasteReply() {
     setBusy(false);
   };
   return (
-    <Section id="reply" title="Did they reply by email or chat?" intro="Paste the reply. Any language or order is fine.">
+    <Section id="reply" title={base ? "Did they write again?" : "Did they reply by email or chat?"} intro={base ? `Paste the message. Every new wish is compared with version ${base.n}, which you both agreed on.` : "Paste the reply. Any language or order is fine."}>
       <textarea value={text} onChange={(e) => setText(e.target.value)} disabled={busy} rows={4} maxLength={20_000} aria-label="The client’s reply" placeholder="1. Priya approves everything. 2. UPI only. And the opening moved to 20 March." className="field block resize-y" />
       <div className="mt-3 flex flex-wrap items-center justify-between gap-3"><p className="text-sm text-soft">An AI service reads this text. Remove private details first.</p>
         {busy ? <div className="flex items-center gap-3"><span role="status" className="working font-semibold">Reading it and testing {b.checks.length} situations again</span><button type="button" className="btn-line" onClick={() => abort.current?.abort()}>Stop</button></div> : <button type="button" className="btn-main" onClick={() => run(false)}>Read the reply</button>}</div>
@@ -215,6 +219,7 @@ function Round() {
           {easy > 1 && <button type="button" className="btn-main" onClick={() => act(`Accepted ${easy} answers`, (x) => checks.reduce((y, c) => acceptCheck(y, c.id), clear.reduce((y, p) => accept(p.id)(y), x)))}><Check size={18} aria-hidden="true" />Accept all {easy} clear answers</button>}</div>
           <ul className="mt-1 divide-y divide-line">{clear.map((p) => <Card key={p.id} p={p} small />)}{checks.map((c) => <CheckRow key={c.id} c={c} />)}</ul></div>}
         {done.length > 0 && <details open={!total && done.length < 4}><summary className="min-h-11 content-center font-semibold">{done.length} reviewed</summary><ul className="divide-y divide-line">{done.map((p) => <li key={p.id} data-testid="proposal" data-state={p.state} className="flex items-baseline justify-between gap-4 py-2 text-soft"><span className="min-w-0 break-words"><b>{p.state === "accepted" ? "Accepted" : "Skipped"}:</b> {p.evidence.quote}</span>{p.state === "skipped" && <button type="button" className="btn-quiet shrink-0" onClick={() => act("Card reopened", mark(p.id, "open"))}>Look again</button>}</li>)}</ul></details>}
+        {!total && <ChangeNote />}
         {last.unused.length > 0 && <details><summary className="min-h-11 content-center font-semibold">{last.unused.length === 1 ? "1 sentence was" : `${last.unused.length} sentences were`} not matched to anything</summary><ul className="space-y-1.5 rounded-xl bg-canvas px-4 py-3">{last.unused.map((u) => <li key={u.start}><Proof e={u} /></li>)}</ul></details>}
         {last.caught.length > 0 && <details><summary className="min-h-11 content-center font-semibold">Our code did not use {last.caught.length} of the AI’s points</summary><ul className="list-disc space-y-1 rounded-xl bg-canvas py-3 pr-4 pl-8 text-[0.9375rem]">{last.caught.map((c) => <li key={c}>{c}</li>)}</ul></details>}
       </div>
@@ -241,6 +246,7 @@ function Card({ p, small }: { p: Proposal; small?: boolean }) {
   const gone = p.kind !== "new" && !labels.length;
   const before = p.kind === "change" ? preview.brief.history.at(-1)?.before : "";
   const save = !gone && canSave(p);
+  const late = p.firm && !gone ? compare(b, p) : null;
   if (small && save) return (
     <li data-testid="proposal" data-state="open" className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5 sm:flex-nowrap"><div className="min-w-0 flex-1 basis-full sm:basis-0"><p className="text-[0.9375rem] text-soft">{p.agrees ? "Agrees with your guess" : labels.join(" ")}</p>{p.agrees && <p>{p.text}</p>}<Proof e={p.evidence} />{p.note && <p className="text-[0.9375rem] text-soft">{p.note}</p>}{preview.effects.length > 0 && <p data-testid="effects" className="text-[0.9375rem] text-soft">Also: {preview.effects.join(" ")}</p>}</div>
       <div className="flex shrink-0 gap-1 max-sm:-ml-2"><button type="button" className="btn-quiet min-h-11 px-3" onClick={() => act("Skipped", mark(p.id, "skipped"))}>Skip</button><button type="button" className="btn-quiet min-h-11 px-3 text-ink" onClick={() => act("Accepted", accept(p.id))}>Accept</button></div></li>
@@ -248,12 +254,13 @@ function Card({ p, small }: { p: Proposal; small?: boolean }) {
   return (
     <li data-testid="proposal" data-state="open" className="flex flex-wrap gap-x-3 gap-y-2 py-4 lg:flex-nowrap"><StatusMark kind={!p.firm ? "unclear" : p.kind === "change" ? "conflict" : p.kind === "new" ? "missing" : "confirmed"} label={!p.firm ? "Not settled" : p.kind === "change" ? "Change" : p.kind === "new" ? "New" : "Answer"} />
       <div className="min-w-0 flex-1 basis-3/4 space-y-1.5 lg:basis-0"><p className="text-sm font-semibold text-soft">{TITLE[p.kind === "answer" ? (!p.firm ? "maybe" : p.agrees ? "agree" : "answer") : p.kind]}</p>
-        {labels.map((l) => <p key={l} className="font-semibold">{l}</p>)}{(p.agrees || p.kind === "new") && <p className={p.kind === "new" ? "font-semibold" : ""}>{p.text}</p>}
+        {labels.filter((l) => l !== before).map((l) => <p key={l} className="font-semibold">{l}</p>)}{(p.agrees || p.kind === "new") && <p className={p.kind === "new" ? "font-semibold" : ""}>{p.text}</p>}
         {before && <p className="text-soft">Before: <del>{before}</del></p>}<Proof e={p.evidence} />
         {p.note && <p className="text-[0.9375rem] text-soft">{p.note}</p>}{gone && <p className="text-[0.9375rem] text-soft">The line this was about is no longer in the brief.</p>}
         {save && <Effects list={preview.effects} />}
-        </div><div className="flex shrink-0 flex-wrap gap-2 max-lg:pl-9 lg:flex-row-reverse lg:self-start">{save && <button type="button" className={p.firm ? "btn-main" : "btn-line"} onClick={() => act(p.firm ? "Accepted" : "Saved as unclear", accept(p.id))}>{p.firm ? "Accept" : "Save as unclear"}</button>}
+        {late && <><Compared found={late} n={baseline(b)!.n} /><LateChoice p={p} verdict={late.verdict} /></>}
+        </div>{!late && <div className="flex shrink-0 flex-wrap gap-2 max-lg:pl-9 lg:flex-row-reverse lg:self-start">{save && <button type="button" className={p.firm ? "btn-main" : "btn-line"} onClick={() => act(p.firm ? "Accepted" : "Saved as unclear", accept(p.id))}>{p.firm ? "Accept" : "Save as unclear"}</button>}
           {!gone && !p.firm && p.kind === "answer" && <button type="button" className="btn-line" onClick={() => act("Accepted as the answer", accept(p.id, true))}>This does settle it</button>}
-          <button type="button" className="btn-quiet min-h-11 px-3" onClick={() => act("Skipped", mark(p.id, "skipped"))}>{save ? "Skip" : "Keep asking"}</button></div></li>
+          <button type="button" className="btn-quiet min-h-11 px-3" onClick={() => act("Skipped", mark(p.id, "skipped"))}>{save ? "Skip" : "Keep asking"}</button></div>}</li>
   );
 }

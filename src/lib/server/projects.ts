@@ -40,13 +40,20 @@ export const PageSchema = z.object({
   title: z.string().trim().min(1).max(200), from: z.string().trim().max(80),
   questions: z.array(z.object({ id: z.string().max(80), text: z.string().trim().min(1).max(600), context: z.string().max(400), options: z.array(z.string().max(300)).max(5) })).max(12),
   assumptions: z.array(z.object({ id: z.string().max(80), text: z.string().trim().min(1).max(300) })).max(10),
-}).refine((p) => p.questions.length + p.assumptions.length > 0, "Choose at least one question first.");
+  /** Instead of questions: a version of the brief to say yes or no to. */
+  agree: z.object({
+    n: z.number().int().min(1).max(999), price: z.string().trim().max(80),
+    groups: z.array(z.object({ title: z.string().max(80), lines: z.array(z.object({ label: z.string().max(700), text: z.string().max(1200) })).max(200) })).min(1).max(12),
+    changes: z.array(z.string().max(2000)).max(100),
+  }).optional(),
+}).refine((p) => p.agree ? p.questions.length + p.assumptions.length === 0 : p.questions.length + p.assumptions.length > 0, "Choose at least one question first.");
 export type ClientPage = z.infer<typeof PageSchema>;
 
 export const AnswersSchema = z.object({
   answers: z.array(z.object({ id: z.string().max(80), text: z.string().trim().max(1000), unsure: z.boolean() })).max(22),
   extra: z.string().trim().max(3000),
-}).refine((a) => a.extra || a.answers.some((x) => x.unsure || x.text), "Answer at least one question first.");
+  agree: z.object({ ok: z.boolean(), name: z.string().trim().min(2, "Please write your name.").max(80) }).optional(),
+}).refine((a) => !a.agree || a.agree.ok || a.extra, "Please write what should be different.").refine((a) => a.agree || a.extra || a.answers.some((x) => x.unsure || x.text), "Answer at least one question first.");
 export type Answers = z.infer<typeof AnswersSchema>;
 export interface ShareStatus { id: string; status: "waiting" | "answered" | "closed"; answers: Answers | null; answeredAt: string | null; expired: boolean }
 

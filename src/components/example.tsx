@@ -52,6 +52,7 @@ export function Example() {
             ["Your client gets a short list", "You choose the questions and send one link. They tap answers on their phone. No account, no technical words."],
             ["The same test runs again", "You see what is settled, what opened up again and what else a change touches. Nothing enters the brief until you accept it."],
             ["You get a brief you can price", "Scope, decisions, agreed behaviour and open points, each with its proof. Print it, or save it as a PDF."],
+            ["Your client says yes to one version", "Later wishes are compared with it. You decide what is part of the price and what is extra work."],
           ].map(([t, d], i) => <li key={t} className="flex gap-5 py-5 first:pt-0"><span className="font-display text-3xl font-extrabold text-line-2 tabular-nums" aria-hidden="true">{i + 1}</span><div><h3 className="text-xl font-bold">{t}</h3><p className="mt-1 max-w-xl text-soft">{d}</p></div></li>)}</ol>
         </div>
       </section>

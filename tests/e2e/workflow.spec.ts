@@ -115,6 +115,7 @@ test("edits are kept after a reload, can be undone, and stay private", async ({ 
   await tab(page, "Scope");
   await expect(page.getByTestId("requirement").first()).toBeVisible();
   const count = await page.getByTestId("requirement").count();
+  await page.getByRole("button", { name: "Remove or sort lines" }).click();
   await page.getByRole("button", { name: /^Remove Customers can order/ }).click();
   await expect(page.getByTestId("requirement")).toHaveCount(count - 1);
   await page.getByRole("button", { name: "Undo" }).click();
@@ -188,6 +189,163 @@ test("the sample opens without AI, says what is recorded, and reaches a brief", 
   await page.getByRole("button", { name: "Delete the project" }).click();
   await expect(page.getByRole("heading", { name: "No projects yet" })).toBeVisible();
   expect(ai, "no AI call was made").toBe(0);
+});
+
+/** A project with its first round of answers accepted, made from the recorded sample, so no AI is needed. */
+async function answered(page: Page) {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Open a sample project" }).click();
+  await page.getByTestId("sample-note").getByRole("button", { name: "Skip to the client’s answers" }).click();
+  await acceptAll(page);
+}
+async function acceptAll(page: Page) {
+  await page.getByRole("button", { name: /Accept all/ }).click();
+  const cards = page.locator('[data-testid="proposal"][data-state="open"]');
+  while (await cards.count()) { const n = await cards.count(); await cards.first().getByRole("button", { name: "Accept", exact: true }).click(); await expect(cards).toHaveCount(n - 1); }
+}
+/** The old launch date is still in one line, and nobody may agree to it by accident. */
+async function checkDoubts(page: Page) {
+  const box = page.getByTestId("doubts");
+  await expect(box).toBeVisible();
+  await expect(page.getByRole("button", { name: /Ask the client to agree/ })).toHaveCount(0);
+  const old = box.getByRole("button", { name: /This is right: Launch/ }).locator("xpath=ancestor::li").getByRole("textbox");
+  await old.fill("Launch of the website before 20 March.");
+  const right = box.getByRole("button", { name: /^This is right/ });
+  while (await right.count()) { const n = await right.count(); await right.first().click(); await expect(right).toHaveCount(n - 1); }
+}
+const lateWish = JSON.stringify({ reading: { answers: [], changes: [], impacts: [], additions: [{ text: "Add loyalty points for regular customers.", quote: "can we also have loyalty points for regular customers", category: "functional" }, { text: "Customers can print a gift voucher.", quote: "customers should print a gift voucher", category: "functional" }] } });
+
+test("the client agrees to a version by link, and a late wish becomes extra work", async ({ page, browser }) => {
+  await page.route("**/api/reply", (r) => r.fulfill({ contentType: "application/json", body: lateWish }));
+  await answered(page);
+  await tab(page, "Brief");
+  const agree = page.locator("#agree"), paper = page.getByTestId("paper");
+  await page.locator("#terms summary").first().click();
+  await page.getByRole("button", { name: "Add something that is not included" }).click();
+  await page.getByLabel("What is not included").fill("Product photography");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(paper.locator("section, div").filter({ has: page.getByRole("heading", { name: "What is not included" }) }).last()).toContainText("Product photography");
+  await checkDoubts(page);
+  await agree.getByLabel(/Your price/).fill("₹58,000");
+  await sound(page, "Brief before the agreement");
+  await agree.getByRole("button", { name: "Ask the client to agree to version 1" }).click();
+  const link = await page.getByRole("textbox", { name: "Agreement link" }).inputValue();
+  await sound(page, "Brief with an open agreement");
+
+  const client = await stranger(browser);
+  await client.goto(link);
+  await expect(client.getByRole("heading", { level: 1 })).toHaveText("Do you agree with this?");
+  await expect(client.locator("body"), "the old date is gone").not.toContainText("14 March");
+  for (const t of ["₹58,000", "Product photography", "20 March", "Is this part of the price? Website design concepts"]) await expect(client.locator("body")).toContainText(t);
+  expect(await client.content(), "nothing private reaches the client").not.toMatch(/situations settled|Conditions for your offer|Decision history/);
+  await sound(client, "Agreement page");
+  await client.getByRole("button", { name: "Yes, I agree" }).click();
+  await expect(client.getByRole("alert").filter({ hasText: "your name" })).toBeVisible();
+  await client.getByLabel("Your name").fill("Meera");
+  await client.getByRole("button", { name: "Yes, I agree" }).click();
+  await expect(client.getByRole("heading", { name: "Thank you. You agreed." })).toBeVisible();
+  await client.reload();
+  await expect(client.getByRole("heading", { name: "Thank you. You agreed." }), "a link can be answered once").toBeVisible();
+
+  await expect(page.getByTestId("agreed")).toContainText("Version 1, agreed by Meera");
+  await expect(page.getByTestId("signed")).not.toContainText("Changed since");
+  const included = await paper.getByRole("heading", { name: "What is included" }).locator("..").innerText();
+
+  await tab(page, "Client");
+  await page.getByLabel("The client’s reply").fill("Thanks! can we also have loyalty points for regular customers? And customers should print a gift voucher.");
+  await page.getByRole("button", { name: "Read the reply" }).click();
+  const wish = page.getByTestId("proposal").filter({ hasText: "loyalty points" }), voucher = page.getByTestId("proposal").filter({ hasText: "gift voucher" });
+  await expect(wish.getByTestId("compared")).toContainText("not in the agreed version");
+  await expect(wish.getByRole("button", { name: "Accept", exact: true })).toHaveCount(0);
+  await sound(page, "Late wish");
+  await wish.getByRole("button", { name: "Extra work" }).click();
+  await wish.getByLabel("Extra price").fill("₹5,000");
+  await wish.getByLabel("Extra time").fill("3 days");
+  await wish.getByRole("button", { name: "Save as extra work" }).click();
+  await voucher.getByRole("button", { name: "Not now" }).click();
+  await page.getByText("Message about the changes since then").click();
+  await expect(page.getByTestId("change-note")).toContainText("loyalty points for regular customers (₹5,000, 3 days)");
+  await expect(page.getByTestId("change-note")).toContainText("Not planned for now");
+
+  await tab(page, "Brief");
+  await expect(paper.getByRole("heading", { name: "Extra work, priced separately" }).locator("..")).toContainText("loyalty points");
+  expect(await paper.getByRole("heading", { name: "What is included" }).locator("..").innerText(), "extra work never joins the agreed price").toBe(included);
+  await expect(page.getByTestId("signed")).toContainText("Changed since then");
+  await sound(page, "Brief after a late wish");
+  await tab(page, "Overview");
+  await expect(page.getByTestId("request")).toHaveCount(2);
+  await sound(page, "Overview after the agreement");
+
+  // The second version shows only what moved, and a no with a note changes nothing by itself.
+  await tab(page, "Brief");
+  await agree.getByRole("button", { name: "Ask the client to agree to version 2" }).click();
+  const second = await page.getByRole("textbox", { name: "Agreement link" }).inputValue();
+  await client.goto(second);
+  await expect(client.getByRole("heading", { name: "New since you last agreed" }).locator("..")).toContainText("loyalty points");
+  await client.getByLabel("Your name").fill("Meera");
+  await client.getByRole("button", { name: "Something should change" }).click();
+  await client.getByLabel("What should be different?").fill("Please make the loyalty points cheaper.");
+  await client.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(client.getByRole("heading", { name: "Thank you. Your note is in." })).toBeVisible();
+  await expect(agree).toContainText("Please make the loyalty points cheaper.");
+  await expect(agree).toContainText("version 1 counts");
+  await sound(page, "Brief after a no");
+});
+
+test("an agreement waits for the review, can be closed, and can be recorded by hand", async ({ page, browser }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Open a sample project" }).click();
+  await page.getByTestId("sample-note").getByRole("button", { name: "Skip to the client’s answers" }).click();
+  await expect(page.getByTestId("round")).toBeVisible();
+  await tab(page, "Brief");
+  const agree = page.locator("#agree");
+  await expect(agree).toContainText("They are not in the brief yet");
+  await expect(agree.getByRole("button", { name: /Ask the client to agree/ })).toHaveCount(0);
+  await tab(page, "Client");
+  await acceptAll(page);
+  await tab(page, "Brief");
+  await checkDoubts(page);
+  await agree.getByRole("button", { name: "Ask the client to agree to version 1" }).click();
+  const link = await page.getByRole("textbox", { name: "Agreement link" }).inputValue();
+  await tab(page, "Client");
+  await expect(page.getByText("Your client is looking at version 1.")).toBeVisible();
+  await tab(page, "Brief");
+  await agree.getByRole("button", { name: "Close the link" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Close the link" }).click();
+  await expect(agree.getByRole("button", { name: "Ask the client to agree to version 1" })).toBeVisible();
+  const client = await stranger(browser);
+  await client.goto(link);
+  await expect(client.getByRole("heading", { name: "This link is no longer open" })).toBeVisible();
+  await agree.getByRole("button", { name: "They already agreed by email or call" }).click();
+  await agree.getByLabel("Who agreed?").fill("Meera");
+  await agree.getByRole("button", { name: "Record the agreement" }).click();
+  await expect(page.getByTestId("agreed")).toContainText("(recorded by us)");
+});
+
+test("own changes are in the history, and a backup brings a lost project back", async ({ page, browser }) => {
+  await open(page);
+  await tab(page, "Test");
+  const budget = page.getByTestId("decision").filter({ hasText: "Budget is around" }).getByRole("textbox").first();
+  await budget.fill("₹60,000 at most");
+  await budget.press("Enter");
+  await tab(page, "Overview");
+  await page.getByText("1 change you made yourself").click();
+  await expect(page.getByTestId("own-change")).toContainText("₹60,000 at most");
+  await page.goto("/projects");
+  const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Save a backup" }).click()]);
+  const path = await file.path();
+
+  const other = await stranger(browser);
+  await other.goto("/projects");
+  const input = other.locator('input[type="file"]');
+  await input.setInputFiles({ name: "holiday.json", mimeType: "application/json", buffer: Buffer.from('{"hello":1}') });
+  await expect(other.getByText("not a ScopeIntel backup")).toBeVisible();
+  await input.setInputFiles(path);
+  await expect(other.getByText("1 project is back.")).toBeVisible();
+  await sound(other, "Projects after a backup");
+  await input.setInputFiles(path);
+  await expect(other.getByText("1 already here.")).toBeVisible();
+  await expect(other.getByRole("button", { name: /^Remove project/ })).toHaveCount(1);
 });
 
 test("the demo video opens, can be played with captions, and closes", async ({ page, request }) => {
@@ -324,6 +482,7 @@ async function sound(page: Page, name: string) {
   await page.waitForTimeout(500);
   const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect.soft(wide, `${name}: sideways scrolling`).toBeLessThanOrEqual(0);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${test.info().project.name} ${name.replace(/\W+/g, "-")}.png`, fullPage: true });
   const { violations } = await new AxeBuilder({ page }).analyze();
   expect.soft(violations.map((v) => `${v.id}: ${v.nodes.slice(0, 3).map((n) => n.target).join(" | ")}`), name).toEqual([]);
 }

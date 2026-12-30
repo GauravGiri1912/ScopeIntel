@@ -61,7 +61,7 @@ export const requestVerdicts = (input: CheckRequest, signal?: AbortSignal) =>
 
 /* ---------- The client's link ---------- */
 
-const AnswersSchema = z.object({ answers: z.array(z.object({ id: z.string(), text: z.string(), unsure: z.boolean() })), extra: z.string() });
+const AnswersSchema = z.object({ answers: z.array(z.object({ id: z.string(), text: z.string(), unsure: z.boolean() })), extra: z.string(), agree: z.object({ ok: z.boolean(), name: z.string() }).optional() });
 const StatusSchema = z.object({ id: z.string(), status: z.enum(["waiting", "answered", "closed"]), answers: AnswersSchema.nullable(), answeredAt: z.string().nullable(), expired: z.boolean() });
 export type LinkStatus = z.infer<typeof StatusSchema>;
 export const makeLink = (project: string, page: unknown) => call(`/api/projects/${project}/share`, "POST", page, z.object({ id: z.string(), token: z.string(), expires: z.string() }));

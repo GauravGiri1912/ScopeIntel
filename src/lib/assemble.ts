@@ -149,6 +149,6 @@ export function assembleBrief(source: string, reading: Reading, meta: { engine: 
     requirements, ambiguities: ambiguities.map(strip), decisions, contradictions: contradictions.map(strip), deliverables,
     questions: rankQuestions({ contradictions, ambiguities, decisions, custom, checks }),
     suggestions, caught, unused, assumptions: usualAssumptions(decisions), checks, checkSource: situations ? "ai" : "plain", runs: [],
-    from: "", share: null, message: null, sent: "", replies: [], history: [], sample: null,
+    from: "", share: null, message: null, sent: "", replies: [], history: [], versions: [], requests: [], log: [], sample: null,
   };
 }

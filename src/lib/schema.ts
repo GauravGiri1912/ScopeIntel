@@ -51,6 +51,8 @@ export type CheckId = (typeof CHECKS)[number];
 const RequirementSchema = z.object({
   id: z.string(), text: z.string(), category: z.enum(REQUIREMENT_CATEGORIES),
   status: z.enum(["confirmed", "unclear"]), evidence: Evidence.nullable(), note: z.string(), origin: Origin,
+  /** Asked for after the agreement, and priced separately. */
+  extra: z.boolean().optional(),
 });
 const AmbiguitySchema = z.object({
   id: z.string(), phrase: z.string(), explanation: z.string(), why: z.string(),
@@ -70,6 +72,8 @@ const DeliverableSchema = z.object({
   basis: z.enum(["requested", "suggested", "user"]), evidence: Evidence.nullable(), done: z.boolean(),
   /** Set when the client changed the words this item rested on. */
   flag: z.string().default(""),
+  /** What the user decided about work the client did not ask for: in the price, not included, or extra. */
+  terms: z.enum(["", "in", "out", "extra"]).optional(),
 });
 const QuestionSchema = z.object({
   id: z.string(), text: z.string(), why: z.string(), priority: z.enum(PRIORITIES), weight: z.number(),
@@ -154,6 +158,29 @@ const HistorySchema = z.object({
   label: z.string(), before: z.string(), after: z.string(), evidence: Evidence, effects: z.array(z.string()),
 });
 
+/* ---------- What both sides agreed on, and what came after ---------- */
+
+const LineSchema = z.object({ id: z.string(), group: z.enum(["included", "limits", "behaves", "decided", "handover", "excluded", "extra", "assumed", "open"]), label: z.string(), text: z.string() });
+export type Line = z.infer<typeof LineSchema>;
+const VersionSchema = z.object({
+  id: z.string(), n: z.number().int().min(1), at: z.string(), price: z.string(), lines: z.array(LineSchema),
+  /** draft = nobody has answered yet. issue = the client wants something changed. */
+  state: z.enum(["draft", "agreed", "issue"]), by: z.string(),
+  /** link = the client answered on their page. told = the user recorded what the client said elsewhere. */
+  how: z.enum(["", "link", "told"]), answeredAt: z.string(), note: z.string(),
+  share: z.object({ id: z.string(), token: z.string(), expires: z.string() }).nullable(),
+});
+export type Version = z.infer<typeof VersionSchema>;
+const ChangeRequestSchema = z.object({
+  id: z.string(), at: z.string(), version: z.number().int(), reply: z.string(), kind: z.enum(["change", "new"]), text: z.string(), quote: z.string(),
+  verdict: z.enum(["changes", "excluded", "extra", "similar", "outside"]), line: z.string(),
+  choice: z.enum(["included", "extra", "later"]), price: z.string(), time: z.string(),
+});
+export type ChangeRequest = z.infer<typeof ChangeRequestSchema>;
+/** A change the user made by hand. */
+const OwnChangeSchema = z.object({ id: z.string(), at: z.string(), ref: z.string(), what: z.string(), before: z.string(), after: z.string() });
+export type OwnChange = z.infer<typeof OwnChangeSchema>;
+
 export const BriefSchema = z.object({
   version: z.literal(2),
   id: z.string(), title: z.string(), createdAt: z.string(), updatedAt: z.string(),
@@ -185,6 +212,9 @@ export const BriefSchema = z.object({
   sent: z.string().default(""),
   replies: z.array(ReplySchema).default([]),
   history: z.array(HistorySchema).default([]),
+  versions: z.array(VersionSchema).default([]),
+  requests: z.array(ChangeRequestSchema).default([]),
+  log: z.array(OwnChangeSchema).default([]),
   /** Set on the sample that ships with the app: the day its AI results were recorded. */
   sample: z.object({ recorded: z.string(), answered: z.boolean() }).nullable().default(null),
 });
