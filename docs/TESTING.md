@@ -4,8 +4,8 @@ Unit tests, browser tests, types, lint and build: 30 December 2026. Real AI test
 
 | Check | Result |
 |---|---|
-| Unit tests (`npm test`) | 162 of 162 passed |
-| Browser tests (`npm run test:e2e`) | 30 of 30 passed: 15 workflows on desktop and phone sizes in Chromium |
+| Unit tests (`npm test`) | 209 of 209 passed |
+| Browser tests (`npm run test:e2e`) | 38 of 38 passed: 19 workflows on desktop and phone sizes in Chromium |
 | Real AI, first messages | 6 of 6 passed |
 | Real AI, client replies | 6 of 6 passed |
 | Real AI, 40 labelled questions | 21 of 21 open questions stayed open, 19 of 19 answered questions were settled |
@@ -49,6 +49,19 @@ The first complete live run passed every step, but the brief was wrong in five p
 | Necessary work was listed as "not included"* | It is listed as work the client did not mention |
 | A scene written by the backup AI had no link to the project* | The instructions changed. This can still happen |
 
+## Mistakes found by checking our own app
+
+On 30 December we went through a fresh copy of the project looking for ways to get a wrong brief. Each fix has a test.
+
+| Mistake | Now |
+|---|---|
+| A change nobody had read was missing from the verdict and the brief | It blocks the verdict, and the brief says what is not reviewed |
+| Situations entered the brief before the user accepted them | They wait like every other answer |
+| Many evasive answers, such as "let me ask my partner", counted as clear | Putting it off, or a bare yes to an open question, settles nothing |
+| "No, change it" without a reason was lost | It arrives as a no, and the guess is not assumed any more |
+| The brief showed 20 March and "launch before 14 March" together | The line is marked, and must be checked before the client can agree |
+| A later wish joined "What is included" | It is compared with the agreed version, and the user decides |
+
 ## Cases covered
 
 | Case | Where |
@@ -60,6 +73,12 @@ The first complete live run passed every step, but the brief was wrong in five p
 | An answer about something else does not settle the question | Unit, browser |
 | Sample project without AI, demo video, tips, search and duplicate | Browser |
 | Conditions for the offer, before and after | Unit, browser |
+| An unread answer or change never reaches the brief or the verdict | Unit, browser |
+| "Let me ask my partner" settles nothing, and a no without a reason is heard | Unit, browser |
+| Agreement: link, yes with a name, no with a note, closed link, recorded by hand | Unit, browser |
+| A late wish as extra work, as part of the price, or not now | Unit, browser |
+| Nobody can agree to a line that a later answer put in doubt | Unit, browser |
+| History of own changes, and a backup opened in another browser | Unit, browser |
 | Hidden instructions in messages and replies | Unit, real AI |
 | Replies: numbered, changed mind, unsure, two sides, Hinglish | Unit, real AI |
 | Empty request, broken AI answer, no AI at all | Unit, browser |

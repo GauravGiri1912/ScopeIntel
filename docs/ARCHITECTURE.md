@@ -44,6 +44,17 @@ flowchart LR
 | Agreement counts only when the words do nothing but agree | A model read "Priya approves the work" as agreement with "You give the final approval" |
 | A sentence that gives the tool instructions never becomes a card | Nobody can accept it by habit |
 
+## After the client agrees
+
+`src/lib/agreed.ts`, without AI:
+
+1. A version is a frozen copy of the brief's lines, with a price the user types. It never changes. A link shows it to the client, who says yes with a name or writes what should change.
+2. A version cannot be sent while an answer is not reviewed, a question link is open, or a line is in doubt because of a later answer.
+3. AI reads a later message as usual. Code then compares each wish with the agreed lines: changes something agreed, agreed as not included, already extra, may be included, or not in the version. The matching line is always shown.
+4. The user chooses: part of the agreed price, extra work with price and days, or not now. Extra work is listed apart until the client agrees to the next version, which starts with what is new.
+
+The comparison looks for shared words, so it can miss the same wish in very different words. It only suggests. `src/lib/log.ts` keeps the user's own changes, and `src/lib/backup.ts` writes and checks the backup file.
+
 ## Proof Gate
 
 | Check | Result when it fails |
@@ -81,16 +92,16 @@ One analysis makes three calls and one reply makes one or two. The next provider
 | `usage_limits` | Call counters that work across several servers |
 
 - **Ownership.** There are no accounts. The first save sets a random key in an `httpOnly` cookie. The database holds only its hash, and every query names the owner.
-- **Client link.** 192 random bits, 30 days, one answer, one open link for each project. The row holds a hash. The project document keeps the token, so that its owner can copy the link again.
+- **Client link.** 192 random bits, 30 days, one answer, one open link for each project. It carries either questions or one version to agree to, never both. The row holds a hash. The project document keeps the token, so that its owner can copy the link again.
 - **Two tabs.** An older copy never overwrites a newer one.
-- **History.** Replies, accepted changes with before and after, and every test run are part of the project document.
+- **History.** Replies, accepted changes with before and after, and every test run, agreed versions, late wishes and the user's own changes are part of the project document.
 - **Offline.** The browser keeps a copy and sends it later. Without a database the app still works, and links are switched off with an explanation.
 
 ## Security
 
 - Keys and database access live in server-only modules.
 - Every route checks its input with Zod, limits its size, refuses requests from other websites and limits calls for each address.
-- The client's page gets a copy of the chosen questions, never the project. It is not indexed or cached, and sends no referrer.
+- The client's page gets a copy of the chosen questions, or of one version, never the project. It is not indexed or cached, and sends no referrer.
 - A content security policy is set in `next.config.ts`.
 - Errors shown to users hold no provider detail. Client text is not logged.
 - The models have no tools, so a hidden instruction in a message has nothing to act with.
@@ -103,7 +114,7 @@ One analysis makes three calls and one reply makes one or two. The next provider
 | Fixed kinds of situations | The AI cannot forget a kind of trouble, only fit it badly |
 | A judge that must quote, in place of five AI builders | It found far more of the open points in our own check. See TESTING.md |
 | One JSON document for each project | It is always read and saved as a whole. Links have their own table, because clients write to them |
-| No accounts | First use takes no sign-up. The price is that projects stay with one browser |
+| No accounts | First use takes no sign-up. The price is that projects stay with one browser. A backup file moves them |
 
 ## Folders
 
@@ -111,7 +122,7 @@ One analysis makes three calls and one reply makes one or two. The next provider
 |---|---|
 | `src/app` | Pages and API routes |
 | `src/components` | Start page, client page, and the five project views in `views/` |
-| `src/lib` | Checks, situations, questions, replies, readiness, output, browser store |
+| `src/lib` | Checks, agreement, history, backup, situations, questions, replies, readiness, output, browser store |
 | `src/lib/ai` | Prompts, providers and the pipeline |
 | `src/lib/server` | Database, projects and links |
 | `tests` | `unit`, `e2e` and `live` |

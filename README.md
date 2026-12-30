@@ -16,7 +16,8 @@ Built by team hg6962250 for the HackTheFuture hackathon (Agentic AI Engineer · 
 2. **The project is tested.** AI fits seven fixed kinds of everyday trouble to this project. A second AI step looks for the answer in the client's words. No real quote, no pass.
 3. **The client answers.** You choose the questions and send one link. The client taps answers on a phone, without an account. You can also paste an email.
 4. **The same test runs again.** You see what is settled, what opened up again, and what else a change touches. Nothing enters the brief until you accept it.
-5. **You get a brief.** Scope, agreed behaviour, decisions, open points and changes, ready to print or save as PDF, plus the conditions to paste under your price.
+5. **You get a brief.** What is included, what is not, what costs extra, agreed behaviour, decisions and open points, ready to print or save as PDF, plus the conditions to paste under your price.
+6. **The client agrees to one version.** You type the price and send a link. They say yes with their name, or write what should change. When they ask for more later, code compares it with that version, and you decide: part of the price, extra work, or not now.
 
 **In a hurry?** "Open a sample project" on the start page needs no AI and no typing. It is a real AI run, recorded and labelled as such. "Watch the demo" shows the whole flow in about two minutes.
 
@@ -29,6 +30,8 @@ Built by team hg6962250 for the HackTheFuture hackathon (Agentic AI Engineer · 
 - **Every line remembers why it is true.** If the opening moves from 14 March to 20 March, everything that rested on the old date is reopened, including settled situations.
 - **Guesses are said out loud.** Two rounds of changes, who approves, who pays for hosting: the usual silent assumptions are shown to the client as something to correct.
 - **Before and after.** The same situations are counted before and after the client answers, so you can see what asking changed.
+- **Extra work never slips in.** A wish that comes after the agreement is listed apart, with your price and days. The agreed version itself never changes.
+- **It says who decided what, and when.** Accepted answers, your own edits and late wishes are all in one history.
 - **It keeps working when AI does not.** Tapped answers are matched by code, and Basic mode needs no AI at all.
 
 ## Run it
@@ -82,7 +85,9 @@ More: [architecture](docs/ARCHITECTURE.md) · [API](docs/API.md) · [deployment]
 - AI chooses the situations. Two runs on the same message can pick different ones, and a gap can be missed.
 - The checks are strict, so a clear point is sometimes marked unclear.
 - It reads pasted text and plain text files, not PDF or Word.
-- There are no accounts. A cookie ties projects to one browser, so another device cannot open them.
+- There are no accounts. A cookie ties projects to one browser, so another device can open them only from a backup file.
+- An agreement is a shared note with a name and a date, not a legal signature. Nobody checks who typed the name.
+- A late wish is compared with the agreed version by its words. The same wish in very different words can be missed, so the user always decides.
 - Anyone who has a client link can answer it, once.
 - Free AI plans allow few requests a minute, so many users at once will see "busy". Basic mode still works.
 - Google allows the free Gemini plan only for apps whose users are outside the EEA, Switzerland and the UK.
@@ -91,12 +96,12 @@ More: [architecture](docs/ARCHITECTURE.md) · [API](docs/API.md) · [deployment]
 ## Planned for Round 3, not built yet
 
 1. **Documents.** Read PDF and Word files, with the page behind every point.
-2. **Agreed version.** The client signs off one version. Later wishes are compared with it as change requests.
+2. **Accounts.** Open your projects on every device, without a backup file.
 3. **Your usual terms.** Remember how a freelancer normally handles refunds, updates and changes, and propose that first.
 
 ## Privacy
 
-Messages go to our server and then to Google Gemini, or to Groq if Gemini is busy. On Gemini's free plan, Google may use the text to improve its products, and people may review it. Projects are stored in our database until you delete them. The client's page shows only the title, your name and the questions and guesses you chose. ScopeIntel never contacts a client.
+Messages go to our server and then to Google Gemini, or to Groq if Gemini is busy. On Gemini's free plan, Google may use the text to improve its products, and people may review it. Projects are stored in our database until you delete them. The client's page shows only the title, your name and the questions and guesses you chose, or the version and price you ask them to agree to. A backup file holds your clients' messages, so keep it safe. ScopeIntel never contacts a client.
 
 ## Team and disclosure
 

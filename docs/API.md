@@ -10,10 +10,10 @@ All routes work only from the app's own website. There is no public API key. Lim
 | `GET /api/projects` | The projects of this browser | |
 | `PUT /api/projects/:id` | Saves a project | 600 |
 | `DELETE /api/projects/:id` | Deletes a project, its links and the client's answers | 100 |
-| `POST /api/projects/:id/share` | Makes a client link and closes the old one | 40 |
+| `POST /api/projects/:id/share` | Makes a client link with questions, or with one version to agree to, and closes the old one | 40 |
 | `GET /api/projects/:id/share?share=:id` | Status and answers of a link | |
 | `DELETE /api/projects/:id/share` | Closes a link | 40 |
-| `POST /api/client/:token` | Takes the client's answers, once | 30 |
+| `POST /api/client/:token` | Takes the client's answers, or their yes or no to a version, once | 30 |
 
 ## `POST /api/analyze`
 
