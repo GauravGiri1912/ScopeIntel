@@ -52,6 +52,16 @@ export function findAddition(claim: string, context: string, source: string): st
   return null;
 }
 
+/** The word before a figure that makes it an estimate, when the claim repeats the figure without any such word. */
+export function droppedEstimate(claim: string, sentence: string): string | null {
+  const figures = (t: string) => (t.match(/\d[\d,.]*/g) ?? []).map((f) => f.replace(/\D/g, ""));
+  for (const { span } of findVague(sentence)) {
+    const near = sentence.slice(span.end).match(/^\s*(?:[$€£₹]|rs\.?|inr|usd)?\s*(\d[\d,.]*)/i);
+    if (near && figures(claim).includes(near[1].replace(/\D/g, "")) && !findVague(claim).some((v) => /\d/.test(claim.slice(v.span.end, v.span.end + 8)))) return sentence.slice(span.start, span.end);
+  }
+  return null;
+}
+
 export function runGate(claim: { text: string; quote: string }, source: string, from = 0): GateResult {
   const text = claim.text.trim();
 
@@ -101,6 +111,12 @@ export function runGate(claim: { text: string; quote: string }, source: string, 
       status: "unclear", text: out, evidence, check: "firm", reworded,
       note: hedge === "?" ? "The client asked this as a question." : `“${hedge}” makes this uncertain.`,
     };
+  }
+
+  // An estimate stays an estimate: "around ₹60,000" may not turn into "₹60,000".
+  const lost = droppedEstimate(out, sentenceText);
+  if (lost) {
+    return { status: "unclear", text: slice(source, clause), evidence: evidenceAt(source, clause), check: "vague", reworded: true, note: `The AI's wording lost “${lost}”, so the client's own words are shown.` };
   }
 
   // 4. Not vague: a word with several meanings cannot be confirmed.

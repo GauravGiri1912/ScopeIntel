@@ -43,6 +43,9 @@ describe("Proof Gate", () => {
   it("never confirms a vague word", () => {
     expect(gate("Modern website", "modern website")).toMatchObject({ status: "unclear", check: "vague" });
     expect(gate("Budget is around ₹60,000", "Budget is around ₹60,000")).toMatchObject({ status: "unclear", check: "vague" });
+    // The AI may not turn an estimate into a fixed figure, whichever part it quotes.
+    for (const quote of ["Budget is around ₹60,000", "around ₹60,000", "₹60,000"]) expect(gate("The budget is ₹60,000", quote), quote).toMatchObject({ status: "unclear", check: "vague", reworded: true, text: expect.stringContaining("around ₹60,000") });
+    expect(gate("It shows 140 products", "We have 140 products", "We have 140 products. Around 20 are new.").status).toBe("confirmed");
   });
   it("accepts a vague word that comes with a measure", () => {
     const src = "Pages must be fast and open within 2 seconds.";
