@@ -4,6 +4,7 @@
  * nothing is lost offline. A moment later the same copy is saved to the server, which is what makes
  * client links possible. The newer copy always wins.
  */
+import { forget as forgetNumbers } from "./whatsapp";
 import { useSyncExternalStore } from "react";
 import { z } from "zod";
 import { ApiError, call } from "./client-api";
@@ -147,6 +148,7 @@ export function removeProject(id: string) {
   timers.delete(id);
   keep(load().filter((b) => b.id !== id));
   try { localStorage.setItem(GONE, JSON.stringify([...read(GONE, z.string()), id].slice(-200))); } catch { /* storage is full */ }
+  forgetNumbers(id);
   if (state !== "browser") void forget(id);
 }
 

@@ -40,6 +40,8 @@ export const PageSchema = z.object({
   title: z.string().trim().min(1).max(200), from: z.string().trim().max(80),
   questions: z.array(z.object({ id: z.string().max(80), text: z.string().trim().min(1).max(600), context: z.string().max(400), options: z.array(z.string().max(300)).max(5) })).max(12),
   assumptions: z.array(z.object({ id: z.string().max(80), text: z.string().trim().min(1).max(300) })).max(10),
+  /** The user's own WhatsApp number, only when they chose to show it. */
+  contact: z.string().regex(/^[1-9]\d{7,14}$/).optional(),
   /** Instead of questions: a version of the brief to say yes or no to. */
   agree: z.object({
     n: z.number().int().min(1).max(999), price: z.string().trim().max(80),

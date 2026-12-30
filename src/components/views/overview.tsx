@@ -49,6 +49,7 @@ export function OverviewView() {
         {step && <div className="rounded-xl bg-white p-5"><h3 className="text-lg font-bold">{step.title}</h3><p className="mt-1 text-[0.9375rem] text-soft">{step.text}</p><button type="button" className="btn-main mt-4 w-full sm:w-auto" onClick={() => go(step.view, step.target)}>{step.button}<ArrowRight size={18} aria-hidden="true" /></button></div>}
       </section>
 
+      <AiWork />
       <BeforeAfter />
       <Matrix />
       <div className={`grid gap-6 lg:items-start ${ready.blockers.length && other.length ? "lg:grid-cols-2" : ""}`}>
@@ -57,7 +58,6 @@ export function OverviewView() {
       </div>
       {ready.level !== "blocked" && ready.risks.length > 0 && <p className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 rounded-xl border border-line bg-white px-4 py-3 sm:px-6"><span>The open points are ready as text for your offer.</span><Next href="#brief/offer">Conditions for your offer</Next></p>}
       <Changes />
-      <AiWork />
     </div>
   );
 }

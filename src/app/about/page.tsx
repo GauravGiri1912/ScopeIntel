@@ -57,7 +57,8 @@ export default function About() {
           <li>The client’s page shows the project title, your name if you give one, and the questions and guesses you chose. An agreement page shows the lines of that version and the price instead. Neither shows anything else. Anyone who has the link can open it.</li>
           <li>From a chat, your own messages and everybody’s name labels are not sent to the AI. The short answers we did not use are saved with the message before them, so you can check them.</li>
           <li>Messages are sent to Google Gemini, or to Groq when Gemini is busy. We use Gemini’s free plan, so Google may use the text to improve its products and people may review it. Remove names and private details first.</li>
-          <li>ScopeIntel never contacts your client.</li>
+          <li>ScopeIntel never contacts your client. “Share via WhatsApp” opens WhatsApp with a message that you check and send yourself. We cannot see whether it was sent or read.</li>
+          <li>Your client’s phone number is saved only in this browser. Your own number appears on the client’s page only if you switch that on.</li>
         </ul>
 
         <H>Known limits</H>

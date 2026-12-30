@@ -11,6 +11,7 @@ import type { Brief, Deliverable, Line, Proposal, Version } from "@/lib/schema";
 import { saveNow, useSaveState } from "@/lib/store";
 import { newId } from "@/lib/assemble";
 import { useProject } from "../project";
+import { ContactChoice, ShareWhatsApp, useContact } from "../whatsapp";
 import { AddButton, Confirm, CopyButton, Editable, Next, RemoveButton, Section, StatusMark } from "../ui";
 
 const day = (s: string) => new Date(s).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" });
@@ -32,6 +33,7 @@ const Moves = ({ list }: { list: LineChange[] }) => <ul className="mt-1 list-dis
 export function Agreement() {
   const { b, change, act } = useProject();
   const save = useSaveState();
+  const contact = useContact(b.id);
   const v = latest(b), base = baseline(b);
   const [price, setPrice] = useState(v?.price ?? "");
   const [busy, setBusy] = useState(false);
@@ -46,12 +48,13 @@ export function Agreement() {
 
   /** The version is saved first, so the link always shows lines that are kept. */
   const send = async () => {
+    if (contact.problem) return setError(contact.problem);
     setBusy(true); setError("");
     const next = saveVersion(b, price), fresh = latest(next)!;
     change((x) => ({ ...x, versions: next.versions }));
     try {
       if (!(await saveNow(b.id))) throw new ApiError("offline", "The project must be saved online first, and that did not work. Check your connection and try again.");
-      const share = await makeLink(b.id, pageOf(next, fresh));
+      const share = await makeLink(b.id, { ...pageOf(next, fresh), ...contact.page });
       change((x) => setVersion(x, fresh.id, { share }));
     } catch (e) { setError(e instanceof ApiError ? e.message : "The link could not be made. Please try again."); }
     setBusy(false);
@@ -72,6 +75,7 @@ export function Agreement() {
           : doubts.length ? <Doubts list={doubts} />
           : <><div className="flex flex-wrap items-end gap-3"><label className="min-w-52 flex-1 font-semibold">Your price, as the client sees it<input value={price} maxLength={80} onChange={(e) => setPrice(e.target.value)} placeholder="Optional, for example ₹60,000" className="field mt-1 block font-normal" /></label>
             <button type="button" className="btn-mark px-6" disabled={busy || save === "browser"} onClick={() => void send()}><Link2 size={19} aria-hidden="true" />{busy ? "Making the link" : `Ask the client to agree to version ${n}`}</button></div>
+            {save !== "browser" && <ContactChoice c={contact} />}
             {blocked > 0 && <p className="mt-3 text-[0.9375rem]"><b>{blocked === 1 ? "1 point still blocks" : `${blocked} points still block`} a price.</b> The client sees them as open.</p>}
             {save === "browser" && <p className="mt-3 text-[0.9375rem]">Links need the online database, and it is not set up here. You can still record what the client told you.</p>}
             <button type="button" className="btn-quiet mt-2 -ml-2" onClick={() => setTold(true)}>They already agreed by email or call</button></>}
@@ -90,7 +94,7 @@ export function Agreement() {
           {moved.length > 0 && form}</>}
         {v?.state === "issue" && <><blockquote className="mt-1 break-words whitespace-pre-wrap"><span className="said">{v.note}</span></blockquote>
           <p className="mt-3 text-[0.9375rem] text-soft">Answer to version {v.n}, {day(v.answeredAt)}. Nothing in your brief has changed.</p><p className="mt-1"><Next href="#client/reply">Read it like a reply</Next></p>{form}</>}
-        {v?.state === "draft" && v.share && <OpenAgreement v={v} stale={stale} onClose={() => setAsking(true)} onTold={() => setTold(true)} />}
+        {v?.state === "draft" && v.share && <OpenAgreement b={b} v={v} stale={stale} onClose={() => setAsking(true)} onTold={() => setTold(true)} />}
         {(!v || (v.state === "draft" && !v.share)) && form}
         {base && v !== base && <p className="mt-3 text-[0.9375rem] text-soft">Until then, version {base.n} counts: {agreedBy(base).replace(/^Version \d+, /, "")}.</p>}
         {error && <p role="alert" className="mt-3 font-semibold text-stop">{error}</p>}
@@ -112,12 +116,12 @@ function Doubts({ list }: { list: Deliverable[] }) {
   );
 }
 
-function OpenAgreement({ v, stale, onClose, onTold }: { v: Version; stale: boolean; onClose: () => void; onTold: () => void }) {
+function OpenAgreement({ b, v, stale, onClose, onTold }: { b: Brief; v: Version; stale: boolean; onClose: () => void; onTold: () => void }) {
   const url = `${location.origin}/c/${v.share!.token}`;
   return (
     <div data-testid="open-agreement">
       <p>Send this link yourself. The client sees the brief{v.price ? `, ${v.price}` : ""} and two buttons: agree, or ask for a change. The answer appears here.</p>
-      <div className="mt-3 flex flex-wrap gap-2"><input readOnly value={url} aria-label="Agreement link" onFocus={(e) => e.target.select()} className="field min-h-11 min-w-0 flex-1 basis-60" /><CopyButton className="btn-main" label="Copy link" what="agreement link" text={() => url} /><a href={url} target="_blank" rel="noreferrer" className="btn-line">Open as the client<ExternalLink size={17} aria-hidden="true" /></a></div>
+      <div className="mt-3 flex flex-wrap gap-2"><ShareWhatsApp b={b} kind="agree" url={url} /><CopyButton className="btn-line" label="Copy link" what="agreement link" text={() => url} /><a href={url} target="_blank" rel="noreferrer" className="btn-line">Open as the client<ExternalLink size={17} aria-hidden="true" /></a><input readOnly value={url} aria-label="Agreement link" onFocus={(e) => e.target.select()} className="field min-h-11 w-full min-w-0 basis-full" /></div>
       {new Date(v.share!.expires) < new Date() && <p className="mt-3 font-semibold text-stop">This link has expired. Close it and make a new one.</p>}
       {stale && <p className="mt-3 rounded-xl bg-ask-soft px-4 py-3">You changed the brief after you made this link. The client still sees version {v.n} as it was.</p>}
       <div className="mt-2 flex flex-wrap gap-x-4"><button type="button" className="btn-quiet -ml-2" onClick={onClose}>Close the link</button><button type="button" className="btn-quiet" onClick={onTold}>They agreed by email or call</button></div>

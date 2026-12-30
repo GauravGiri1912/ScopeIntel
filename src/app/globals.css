@@ -35,6 +35,7 @@ h1, h2, h3 { font-family: var(--font-display); line-height: 1.15; letter-spacing
 p { text-wrap: pretty; }
 :where(:focus-visible) { outline: 3px solid var(--color-stop); outline-offset: 2px; border-radius: 6px; }
 .on-dark :where(:focus-visible) { outline-color: var(--color-marker); }
+.on-dark .light :where(:focus-visible) { outline-color: var(--color-stop); }
 button:not(:disabled), summary, label:has(input) { cursor: pointer; }
 
 @utility btn { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-ctl px-4 font-semibold whitespace-nowrap transition-[background-color,border-color,transform] duration-150 active:translate-y-px disabled:pointer-events-none disabled:opacity-50; }

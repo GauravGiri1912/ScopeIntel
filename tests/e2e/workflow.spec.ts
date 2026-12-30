@@ -230,6 +230,8 @@ test("the client agrees to a version by link, and a late wish becomes extra work
   await sound(page, "Brief before the agreement");
   await agree.getByRole("button", { name: "Ask the client to agree to version 1" }).click();
   const link = await page.getByRole("textbox", { name: "Agreement link" }).inputValue();
+  await page.getByRole("button", { name: "Share via WhatsApp" }).click();
+  await expect(page.getByTestId("whatsapp").getByLabel("Message")).toHaveValue(/I wrote down what we agreed/);
   await sound(page, "Brief with an open agreement");
 
   const client = await stranger(browser);
@@ -352,7 +354,9 @@ test("from a WhatsApp chat, only the client’s words are sent and can prove som
   let sent = "";
   page.on("request", (r) => { if (r.url().endsWith("/api/analyze")) sent = r.postDataJSON().request; });
   await page.goto("/");
-  await page.getByRole("button", { name: "WhatsApp chat" }).click();
+  await page.getByRole("button", { name: "Use a WhatsApp chat" }).click();
+  await sound(page, "Chat help");
+  await page.getByRole("button", { name: "Try an example chat" }).click();
   await page.getByRole("button", { name: "Test this project" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "who your client is" })).toBeVisible();
   const chat = page.getByTestId("chat");
@@ -374,6 +378,57 @@ test("from a WhatsApp chat, only the client’s words are sent and can prove som
   await expect(page.getByTestId("chat-note")).toContainText("5 pages, ok?");
   await expect(page.locator("#requirements")).not.toContainText("5 pages");
   await sound(page, "Scope from a chat");
+});
+
+test("a link is shared through WhatsApp, and the user’s own number is shown only by choice", async ({ page, browser }) => {
+  // The real WhatsApp page is not opened in a test. The address the browser asks for is what counts.
+  await page.context().route("https://wa.me/**", (r) => r.fulfill({ contentType: "text/html", body: "<title>WhatsApp</title>" }));
+  await open(page);
+  await tab(page, "Client");
+  await page.getByLabel("Your name, as the client sees it").fill("Gaurav");
+  const link = await makeLink(page);
+  const quiet = await stranger(browser);
+  await quiet.goto(link);
+  await expect(quiet.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(quiet.getByTestId("contact"), "off unless chosen").toHaveCount(0);
+
+  await expect(page.getByRole("button", { name: "Copy link" })).toBeVisible();
+  await page.getByRole("button", { name: "Share via WhatsApp" }).click();
+  const box = page.getByTestId("whatsapp"), message = box.getByLabel("Message");
+  await expect(box.getByTestId("only-here")).toBeVisible();
+  await box.getByLabel("Client’s name").fill("Meera");
+  await expect(message).toHaveValue(new RegExp(`^Hi Meera, this is Gaurav\\.[\\s\\S]*${link}`));
+  await expect(message, "no price, no notes").not.toHaveValue(/60,000|Not safe/);
+  await box.getByLabel("Client’s WhatsApp number").fill("98765 43210");
+  await box.getByRole("button", { name: "Open WhatsApp" }).click();
+  await expect(box.getByRole("alert")).toContainText("country code");
+  await box.getByLabel("Client’s WhatsApp number").fill("+91 98765 43210");
+  await sound(page, "Share via WhatsApp");
+  await message.fill("Hi & नमस्ते 🎂 no link");
+  await expect(box.getByRole("alert")).toContainText("The link is missing");
+  await message.fill(`Hi & नमस्ते 🎂 #1\n${link}`);
+  const [chat] = await Promise.all([page.waitForEvent("popup"), box.getByRole("link", { name: "Open WhatsApp" }).click()]);
+  const to = new URL(chat.url());
+  expect([to.origin, to.pathname, to.searchParams.get("text")]).toEqual(["https://wa.me", "/919876543210", `Hi & नमस्ते 🎂 #1\n${link}`]);
+  await chat.close();
+  await box.getByLabel("Client’s WhatsApp number").fill("");
+  expect(await box.getByRole("link", { name: "Open WhatsApp" }).getAttribute("href")).toMatch(/^https:\/\/wa\.me\/\?text=/);
+  await expect(page.getByText(/message (was )?sent|delivered/i)).toHaveCount(0);
+  expect(await page.evaluate(async () => JSON.stringify(await (await fetch("/api/projects")).json())), "the client’s number stays in the browser").not.toContain("98765");
+
+  await page.getByRole("button", { name: "Close the link and change the questions" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Close the link" }).click();
+  await page.getByRole("switch", { name: "Let the client contact me on WhatsApp" }).click();
+  await page.getByRole("button", { name: "Make the client link" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Write your WhatsApp number" })).toBeVisible();
+  await page.getByLabel("Your WhatsApp number").fill("+91 91234 56789");
+  await sound(page, "My number for the client");
+  const shown = await makeLink(page);
+  await quiet.goto(shown);
+  const contact = quiet.getByTestId("contact").getByRole("link");
+  await expect(contact).toHaveText("Contact Gaurav on WhatsApp");
+  expect(await contact.getAttribute("href")).toMatch(/^https:\/\/wa\.me\/919123456789\?text=Hi%20Gaurav%2C/);
+  await sound(quiet, "Client page with contact");
 });
 
 test("a chat file can be opened, and other files are refused", async ({ page }) => {

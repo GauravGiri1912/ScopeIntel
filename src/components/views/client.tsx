@@ -11,6 +11,7 @@ import { firstQuestions, MAX_PICKED, openQuestions } from "@/lib/questions";
 import { baseline, compare, latest } from "@/lib/agreed";
 import { parseChat, type Chat } from "@/lib/chat";
 import { ChatPicker } from "../chat-picker";
+import { ContactChoice, ShareWhatsApp, useContact } from "../whatsapp";
 import { applyProposal, canSave, targetLabel } from "@/lib/reply";
 import { acceptCheck, refuseCheck, toReview } from "@/lib/review";
 import { pastedRound } from "@/lib/rounds";
@@ -64,12 +65,14 @@ function Ask() {
   const rest = openQuestions(b).filter((q) => !picked.includes(q));
   const assumed = b.assumptions.filter((a) => b.decisions.some((d) => d.id === a.decision && (d.status === "missing" || d.status === "unclear")));
   const nothing = !picked.length && !openAssumptions(b).length;
+  const contact = useContact(b.id);
   const make = async () => {
+    if (contact.problem) return setError(contact.problem);
     setBusy(true); setError("");
     try {
       if (!(await saveNow(b.id))) throw new ApiError("offline", "The project must be saved online first, and that did not work. Check your connection and try again.");
       const { page, items, sent } = pageOf(b);
-      const link = await makeLink(b.id, page);
+      const link = await makeLink(b.id, { ...page, ...contact.page });
       change((x) => ({ ...x, sent, share: { ...link, at: new Date().toISOString(), sent, items } }));
     } catch (e) { setError(e instanceof ApiError ? e.message : "The link could not be made. Please try again."); }
     setBusy(false);
@@ -90,6 +93,7 @@ function Ask() {
       <div className="mt-6 rounded-xl bg-canvas p-4 sm:p-5">
         <div className="grid gap-4 md:grid-cols-[1fr_auto] md:items-end"><label className="font-semibold">Your name, as the client sees it<input value={b.from} maxLength={80} onChange={(e) => change((x) => ({ ...x, from: e.target.value }))} placeholder="Optional" autoComplete="name" className="field mt-1 block max-w-sm font-normal" /></label>
           <button type="button" className="btn-mark px-6" disabled={busy || nothing || save === "browser"} onClick={make}><Link2 size={19} aria-hidden="true" />{busy ? "Making the link" : "Make the client link"}</button></div>
+        {save !== "browser" && <ContactChoice c={contact} />}
         <p className="mt-3 text-[0.9375rem] text-soft">{save === "browser" ? "Links need the online database, and it is not set up here. Copy the message below instead." : "The page shows only these questions and guesses, and the project title. Anyone with the link can answer it, once. It stops working after 30 days."}</p>
         {error && <p role="alert" className="mt-3 font-semibold text-stop">{error}</p>}
       </div>
@@ -140,7 +144,7 @@ function OpenLink() {
       <p className="mt-1.5 text-white/85">{link.answered ? "Read the answers and run the same test again." : link.expired ? "Close it and make a new one." : `${share.items.length} ${share.items.length === 1 ? "point" : "points"} to answer. Works on a phone, without an account. This page looks for answers by itself.`}</p>
       {asking && <Confirm title="Close this link?" text="Your client can no longer answer it. You can make a new one after that." yes="Close the link" onYes={() => void close()} onClose={() => setAsking(false)} />}
       {link.answered ? <button type="button" className="btn-mark mt-5" onClick={link.bring} disabled={link.busy}>{link.busy ? "Reading and testing" : "Read the answers and test again"}</button>
-        : <div className="mt-5 flex flex-wrap items-start gap-x-6 gap-y-4"><div className="min-w-0 flex-1 basis-72"><div className="flex flex-wrap gap-2"><input readOnly value={url} aria-label="Client link" onFocus={(e) => e.target.select()} className="min-h-11 min-w-0 flex-1 basis-72 rounded-ctl bg-white px-3.5 font-medium text-ink" /><CopyButton className="btn-mark" label="Copy link" what="client link" text={() => url} /><a href={url} target="_blank" rel="noreferrer" className="btn border border-white/40 hover:bg-white/10">Answer as the client<ExternalLink size={17} aria-hidden="true" /></a></div><p className="mt-3 text-sm text-white/80">Trying it yourself? You can look without sending. The first answers sent are the ones that count.</p></div>
+        : <div className="mt-5 flex flex-wrap items-start gap-x-6 gap-y-4"><div className="min-w-0 flex-1 basis-72"><div className="flex flex-wrap gap-2">{!link.expired && <ShareWhatsApp b={b} kind="questions" url={url} dark />}<CopyButton className="btn border border-white/40 hover:bg-white/10" label="Copy link" what="client link" text={() => url} /><a href={url} target="_blank" rel="noreferrer" className="btn border border-white/40 hover:bg-white/10">Answer as the client<ExternalLink size={17} aria-hidden="true" /></a><input readOnly value={url} aria-label="Client link" onFocus={(e) => e.target.select()} className="min-h-11 w-full min-w-0 basis-full rounded-ctl bg-white px-3.5 font-medium text-ink" /></div><p className="mt-3 text-sm text-white/80">Trying it yourself? You can look without sending. The first answers sent are the ones that count.</p></div>
           {!link.expired && <figure className="flex items-center gap-3 max-sm:hidden"><Qr text={url} /><figcaption className="w-24 text-sm text-white/85">Scan it to open the page on a phone</figcaption></figure>}</div>}
       {error && <p role="alert" className="mt-3 font-semibold text-marker">{error}</p>}
       <details className="mt-4 text-[0.9375rem]"><summary className="min-h-9 content-center font-semibold">What the page asks</summary><p className="mt-1 whitespace-pre-wrap text-white/85">{share.sent}</p></details>

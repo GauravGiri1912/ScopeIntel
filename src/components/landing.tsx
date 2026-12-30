@@ -1,5 +1,5 @@
 "use client";
-import { ArrowRight, Check, FileText, FolderOpen, LoaderCircle } from "lucide-react";
+import { ArrowRight, Check, FileText, FolderOpen, LoaderCircle, MessagesSquare } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -39,6 +39,7 @@ export function Landing() {
   /** A chat that still needs to know who the client is, and what was taken from it after that. */
   const [chat, setChat] = useState<Chat | null>(null);
   const [use, setUse] = useState<ChatUse | null>(null);
+  const [help, setHelp] = useState(false);
   const write = (t: string) => { setChat(parseChat(t)); setUse(null); setText(t); setError(null); };
   const [busy, setBusy] = useState(false);
   const [opening, setOpening] = useState(false);
@@ -104,7 +105,10 @@ export function Landing() {
                 </div>
                 <div className="min-w-0">
                   <form onSubmit={(e) => { e.preventDefault(); void run(); }} className="rounded-2xl bg-white p-4 text-ink shadow-2xl sm:p-5">
-                    <label htmlFor="request" className="font-semibold">Your client’s message</label>
+                    <div className="flex flex-wrap items-center justify-between gap-2"><label htmlFor="request" className="font-semibold">Your client’s message</label>
+                      <button type="button" disabled={!ready} aria-expanded={help} onClick={() => setHelp(!help)} className="btn-line min-h-10 px-3 text-[0.9375rem]"><MessagesSquare size={17} aria-hidden="true" />Use a WhatsApp chat</button></div>
+                    {help && !chat && !use && <div className="mt-2 rounded-xl bg-ask-soft px-4 py-3 text-[0.9375rem]"><p>Paste the chat below, or export it: open the chat in WhatsApp, choose <b className="font-semibold">Export chat</b> and <b className="font-semibold">Without media</b>. Only your client’s words are used.</p>
+                      <div className="mt-2.5 flex flex-wrap gap-2"><button type="button" className="btn-main" onClick={() => file.current?.click()}>Open the export</button><button type="button" className="btn-line" onClick={() => write(CHAT_SAMPLE)}>Try an example chat</button></div></div>}
                     <textarea id="request" ref={box} value={text} disabled={!ready} onChange={(e) => { if (use && e.target.value) { setText(e.target.value); setError(null); } else write(e.target.value); }}
                       onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) void run(); }}
                       placeholder="Paste the email, WhatsApp chat or notes, exactly as the client wrote them" aria-describedby="request-help" aria-invalid={!!error && !error.offerBasic}
@@ -113,7 +117,7 @@ export function Landing() {
                     {use && <div className="mt-3 rounded-xl bg-good-soft px-4 py-3"><ChatNote use={use} /></div>}
                     <div className="mt-3 flex flex-wrap items-center gap-2">
                       <button type="submit" disabled={!ready} className="btn-mark flex-1 px-6 sm:flex-none">Test this project<ArrowRight size={18} aria-hidden="true" /></button>
-                      <button type="button" disabled={!ready} onClick={() => file.current?.click()} className="btn-quiet min-h-11"><FileText size={18} aria-hidden="true" />Open a chat or text file</button>
+                      <button type="button" disabled={!ready} onClick={() => file.current?.click()} className="btn-quiet min-h-11"><FileText size={18} aria-hidden="true" />Open a file</button>
                       <input ref={file} type="file" accept=".txt,.md,.eml,.csv,.zip,text/plain,application/zip" aria-label="Chat or text file" hidden onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ""; }} />
                       <span id="request-help" className={`ml-auto text-sm tabular-nums ${text.length > MAX_REQUEST_CHARS ? "font-bold text-stop" : "text-muted"}`}>{text.length > 1000 && `${text.length.toLocaleString("en-IN")} of ${MAX_REQUEST_CHARS.toLocaleString("en-IN")}`}</span>
                     </div>
@@ -127,8 +131,7 @@ export function Landing() {
                       </div>
                     )}
                     <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line pt-4"><span className="text-[0.9375rem] text-soft">No message at hand?</span>
-                      {SAMPLES.map((s) => <button key={s.id} type="button" disabled={!ready} onClick={() => { write(s.text); box.current?.focus(); }} className="min-h-10 rounded-lg bg-canvas px-3 text-[0.9375rem] font-semibold hover:bg-line">{s.label}</button>)}
-                      <button type="button" disabled={!ready} onClick={() => write(CHAT_SAMPLE)} className="min-h-10 rounded-lg bg-canvas px-3 text-[0.9375rem] font-semibold hover:bg-line">WhatsApp chat</button></div>
+                      {SAMPLES.map((s) => <button key={s.id} type="button" disabled={!ready} onClick={() => { write(s.text); box.current?.focus(); }} className="min-h-10 rounded-lg bg-canvas px-3 text-[0.9375rem] font-semibold hover:bg-line">{s.label}</button>)}</div>
                   </form>
                   <p className="mt-3 px-1 text-sm text-white/80">Remove names and private details first. The text goes to Google Gemini, or to Groq when Gemini is busy. Google may use it to improve its products. <Link href="/about#privacy" className="font-semibold underline underline-offset-2">More on privacy</Link></p>
                 </div>
