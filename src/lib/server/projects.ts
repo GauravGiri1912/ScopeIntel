@@ -42,6 +42,8 @@ export const PageSchema = z.object({
   assumptions: z.array(z.object({ id: z.string().max(80), text: z.string().trim().min(1).max(300) })).max(10),
   /** The user's own WhatsApp number, only when they chose to show it. */
   contact: z.string().regex(/^[1-9]\d{7,14}$/).optional(),
+  /** Hindi for the lines above, by their English text. */
+  hi: z.record(z.string().max(600), z.string().max(900)).refine((r) => Object.keys(r).length <= 80, "Too many lines.").optional(),
   /** Instead of questions: a version of the brief to say yes or no to. */
   agree: z.object({
     n: z.number().int().min(1).max(999), price: z.string().trim().max(80),
@@ -54,6 +56,8 @@ export type ClientPage = z.infer<typeof PageSchema>;
 export const AnswersSchema = z.object({
   answers: z.array(z.object({ id: z.string().max(80), text: z.string().trim().max(1000), unsure: z.boolean() })).max(22),
   extra: z.string().trim().max(3000),
+  /** The language the client read the questions in, when it was not English. */
+  lang: z.enum(["hi"]).optional(),
   agree: z.object({ ok: z.boolean(), name: z.string().trim().min(2, "Please write your name.").max(80) }).optional(),
 }).refine((a) => !a.agree || a.agree.ok || a.extra, "Please write what should be different.").refine((a) => a.agree || a.extra || a.answers.some((x) => x.unsure || x.text), "Answer at least one question first.");
 export type Answers = z.infer<typeof AnswersSchema>;

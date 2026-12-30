@@ -231,7 +231,7 @@ test("the client agrees to a version by link, and a late wish becomes extra work
   await agree.getByRole("button", { name: "Ask the client to agree to version 1" }).click();
   const link = await page.getByRole("textbox", { name: "Agreement link" }).inputValue();
   await page.getByRole("button", { name: "Share via WhatsApp" }).click();
-  await expect(page.getByTestId("whatsapp").getByLabel("Message")).toHaveValue(/I wrote down what we agreed/);
+  await expect(page.getByTestId("whatsapp").getByRole("textbox", { name: /^Message/ })).toHaveValue(/I wrote down what we agreed/);
   await sound(page, "Brief with an open agreement");
 
   const client = await stranger(browser);
@@ -401,7 +401,7 @@ test("a link is shared through WhatsApp, and the user’s own number is shown on
 
   await expect(page.getByRole("button", { name: "Copy link" })).toBeVisible();
   await page.getByRole("button", { name: "Share via WhatsApp" }).click();
-  const box = page.getByTestId("whatsapp"), message = box.getByLabel("Message");
+  const box = page.getByTestId("whatsapp"), message = box.getByRole("textbox", { name: /^Message/ });
   await expect(box.getByTestId("only-here")).toBeVisible();
   await box.getByLabel("Client’s name").fill("Meera");
   await expect(message).toHaveValue(new RegExp(`^Hi Meera, this is Gaurav\\.[\\s\\S]*${link}`));
@@ -436,6 +436,83 @@ test("a link is shared through WhatsApp, and the user’s own number is shown on
   await expect(contact).toHaveText("Contact Gaurav on WhatsApp");
   expect(await contact.getAttribute("href")).toMatch(/^https:\/\/wa\.me\/919123456789\?text=Hi%20Gaurav%2C/);
   await sound(quiet, "Client page with contact");
+});
+
+test("the client reads and answers in Hindi, and a reminder is ready when nothing came back", async ({ page, browser }) => {
+  // The Hindi is recorded from a real run on 30 December 2026. One line is spoiled here, to see that the code refuses it.
+  const recordedHindi = JSON.parse(recorded("hindi.json")) as Record<string, string>;
+  let asked: string[] = [];
+  await page.route("**/api/translate", (r) => {
+    asked = r.request().postDataJSON().lines;
+    const lines = Object.fromEntries(asked.map((l, i) => [l, i === asked.length - 1 ? `${recordedHindi[l]} 99` : recordedHindi[l]]));
+    return r.fulfill({ json: { lines, call: { model: "recorded", ms: 2100, tried: [] } } });
+  });
+  await open(page);
+  await tab(page, "Client");
+  await page.getByRole("switch", { name: "Let the client read and answer in Hindi" }).click();
+  await page.getByRole("button", { name: "Translate, then check it" }).click();
+  const check = page.getByTestId("hindi-review");
+  await expect(check).toContainText("1 point stays in English");
+  expect(asked.join(), "our own sentences need no AI").not.toMatch(/Two rounds|A firm limit/);
+  await check.getByLabel("I will handle updates").fill("मैं खुद अपडेट करूँगी");
+  await sound(page, "The user checks the Hindi");
+  if (process.env.SHOTS) await page.getByTestId("hindi-review").screenshot({ path: `${process.env.SHOTS}/hindi-review-${test.info().project.name}.png` });
+  const link = await makeLink(page);
+
+  await page.clock.setFixedTime(Date.now() + 3 * 86_400_000);
+  await page.reload();
+  await expect(page.getByTestId("waited")).toContainText("No answer for 3 days");
+  await page.getByRole("button", { name: "Share via WhatsApp" }).click();
+  const box = page.getByTestId("whatsapp"), message = box.getByRole("textbox", { name: /^Message/ });
+  await expect(box.getByRole("radio", { name: "Reminder" })).toBeChecked();
+  await expect(message).toHaveValue(new RegExp(`small reminder[\\s\\S]*${link}[\\s\\S]*हिन्दी`));
+  await box.getByRole("button", { name: "Copy message" }).click();
+  expect((await page.evaluate(() => navigator.clipboard.readText())).replace(/\r/g, "")).toBe(await message.inputValue());
+  await sound(page, "Reminder");
+  await box.getByRole("radio", { name: "First message" }).click();
+  await expect(message).not.toHaveValue(/reminder/);
+
+  const client = await stranger(browser);
+  if (test.info().project.name === "phone") await client.setViewportSize({ width: 390, height: 844 });
+  await client.goto(link);
+  await expect(client.getByRole("heading", { level: 1 })).toContainText("quick questions");
+  await client.getByRole("button", { name: "हिन्दी" }).click();
+  await expect(client.getByRole("heading", { level: 1 })).toContainText("छोटे सवाल");
+  await expect(client.locator("main")).toHaveAttribute("lang", "hi");
+  await sound(client, "The client page in Hindi");
+  if (process.env.SHOTS) await client.screenshot({ path: `${process.env.SHOTS}/hindi-${test.info().project.name}.png`, fullPage: true });
+  await expect(client.getByRole("radio", { name: /मैं खुद अपडेट करूँगी/ }), "the user’s own correction").toHaveCount(1);
+  await client.getByRole("button", { name: "जवाब भेजें" }).click();
+  await expect(client.getByRole("alert").filter({ hasText: "कम से कम एक" })).toBeVisible();
+  await client.getByRole("radio", { name: /पक्की सीमा/ }).check();
+  await client.getByRole("radio", { name: "नहीं, इसे बदलें" }).first().check();
+  await client.getByRole("button", { name: "जवाब भेजें" }).click();
+  await expect(client.getByRole("heading", { name: "धन्यवाद" })).toBeVisible();
+  await expect(client.getByText("पक्की सीमा", { exact: true })).toBeVisible();
+  await client.reload();
+  await expect(client.getByRole("heading", { name: "धन्यवाद" }), "the page stays in the client’s language").toBeVisible();
+
+  await page.getByTestId("open-link").getByRole("button", { name: "Read the answers and test again" }).click();
+  await expect(page.getByTestId("in-hindi")).toContainText("in Hindi");
+  await expect(page.getByTestId("round"), "a tap is stored as the English option").toContainText("A firm limit");
+  await tab(page, "Overview");
+  await page.getByText("What the AI did, and what our code stopped").click();
+  await expect(page.getByTestId("ai-step").filter({ hasText: "into Hindi" })).toContainText("1 refused by code");
+});
+
+test("without AI, our own questions are still in Hindi and the rest is honestly in English", async ({ page, browser }) => {
+  await open(page);
+  await tab(page, "Client");
+  await page.getByRole("switch", { name: "Let the client read and answer in Hindi" }).click();
+  await page.getByRole("button", { name: "Translate, then check it" }).click();
+  await expect(page.getByTestId("hindi-review")).toContainText("The AI could not translate now");
+  const link = await makeLink(page);
+  await expect(page.getByTestId("hindi")).toContainText("The AI could not translate now");
+  const client = await stranger(browser);
+  await client.goto(link);
+  await client.getByRole("button", { name: "हिन्दी" }).click();
+  await expect(client.getByText("कीमत में दो बार बदलाव शामिल हैं।")).toBeVisible();
+  await expect(client.getByText("What is the policy for returning funds to customers?").first()).toBeVisible();
 });
 
 test("a chat file can be opened, and other files are refused", async ({ page }) => {

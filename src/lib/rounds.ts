@@ -71,7 +71,8 @@ export async function linkRound(b: Brief, answers: NonNullable<LinkStatus["answe
     rerun(b, draft, direct),
     answers.extra ? requestReply(replyRequest({ ...b, sent: share.sent }, text, points), undefined, (c) => { call = c; }).then((ai) => { extra = ai; reading = mergeExtra(tapped, ai, answers.extra, extraFrom); }).catch(() => { read = false; }) : null,
   ]);
-  const reply = checkReply(b, text, reading, points, answers.extra && read ? "ai" : "basic", { sent: share.sent, share: share.id });
+  const checked = checkReply(b, text, reading, points, answers.extra && read ? "ai" : "basic", { sent: share.sent, share: share.id });
+  const reply: Reply = answers.lang === "hi" ? { ...checked, hindi: true } : checked;
   const apply = (x: Brief) => { const y = finish(reply, tested.verdicts)(x); return y === x ? x : withSteps(y, [...replyStep(call, extra, reply), ...testStep(y, tested.call, tested.judge)]); };
   return { reply, apply, judged: tested.judged, read };
 }

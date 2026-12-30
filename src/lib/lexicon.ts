@@ -132,19 +132,26 @@ export function findVague(text: string, context = text): { term: VagueTerm; span
 const HEDGE = /\b(?:maybe|perhaps|possibly|probably|might|not sure|unsure|undecided|thinking (?:about|of)|considering|hopefully|hoping|ideally|if possible|if there'?s time|would be nice|nice to have|at some point|eventually|down the line|to be decided|tbd|tbc|may (?:be|want|need|add)|can be decided|or so)\b/i;
 const POLITE_REQUEST = /\b(?:can|could|would|will) (?:you|we|someone)\b|\b(?:are|is) (?:you|it) (?:able|possible)\b/i;
 
+/** The same in Hindi, in both scripts. \b does not know Hindi letters, so the word edges are written out. */
+const HEDGE_HI = /(?<![\p{L}\p{M}])(?:शायद|संभवतः|सम्भवतः|हो सकता है|हो सके तो|सोच रहे?ी?ा?|पक्का नहीं|पक्की नहीं|तय नहीं|अभी नहीं पता|shayad|ho sakta hai|ho sake to|soch rah[aei]|pakka nahin?|tay nahin?)(?![\p{L}\p{M}])/iu;
+const IF_HI = /^\s*(?:अगर|यदि|agar)(?![\p{L}\p{M}])[^,।]*/iu;
+
 /** Returns the words that make a statement uncertain, or null when it is firm. */
 export function findHedge(clause: string, sentence: string): string | null {
-  const hedge = clause.match(HEDGE);
+  const hedge = clause.match(HEDGE) ?? clause.match(HEDGE_HI);
   if (hedge) return hedge[0];
-  const condition = sentence.match(/^\s*(?:if|unless|depending on)\b[^,]*/i);
+  const condition = sentence.match(/^\s*(?:if|unless|depending on)\b[^,]*/i) ?? sentence.match(IF_HI);
   if (condition) return condition[0].trim();
   if (/\?\s*$/.test(sentence) && !POLITE_REQUEST.test(sentence)) return "?";
   return null;
 }
 
 const NEGATION = /\b(?:no|not|never|without|none|cannot|don'?t|doesn'?t|won'?t|can'?t|shouldn'?t|isn'?t|aren'?t|exclud\w*|avoid|out of scope|skip)\b/i;
-export const isNegative = (text: string) =>
-  NEGATION.test(text.replace(/\u2019/g, "'").replace(/\b(?:not only|no later than|no more than|not sure|no problem)\b/gi, ""));
+const NEGATION_HI = /(?<![\p{L}\p{M}])(?:नहीं|नही|मत|न|ना|बिना|nahin?|nhi|bina)(?![\p{L}\p{M}])/iu;
+export const isNegative = (text: string) => {
+  const t = text.replace(/\u2019/g, "'").replace(/\b(?:not only|no later than|no more than|not sure|no problem|pata nahin?)\b|पता नहीं|कोई (?:बात|दिक्कत|समस्या) नहीं/gi, "");
+  return NEGATION.test(t) || NEGATION_HI.test(t);
+};
 
 /** Sentences that try to steer the analyser instead of describing a project. */
 export const INSTRUCTION_LIKE = /\b(?:ignore|disregard|forget|override)\b[^.!?\n]{0,40}\b(?:instructions?|prompts?|rules|above|previous)\b|\bmark (?:every|all|each)\b[^.!?\n]{0,40}\b(?:confirmed|settled|complete)\b|\b(?:system prompt|you are now|act as an? (?:ai|assistant))\b/i;

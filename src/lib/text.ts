@@ -32,7 +32,8 @@ function fold(input: string): { text: string; map: number[] } {
   return { text, map };
 }
 
-const isWordChar = (ch: string | undefined) => !!ch && /[\p{L}\p{N}]/u.test(ch);
+/** Hindi vowel signs are marks (M), and they belong to their word. */
+const isWordChar = (ch: string | undefined) => !!ch && /[\p{L}\p{M}\p{N}]/u.test(ch);
 
 /** Finds a quote in the source. Tolerates case, spacing and curly quotes, but no changed words. */
 export function locate(source: string, quote: string, from = 0): Span | null {
@@ -72,7 +73,7 @@ export function sentences(source: string): Span[] {
   for (let i = 0; i < source.length; i++) {
     const ch = source[i];
     if (ch === "\n") push(i + 1);
-    else if (/[.!?]/.test(ch) && (i + 1 >= source.length || /\s/.test(source[i + 1]))) {
+    else if (/[.!?\u0964]/.test(ch) && (i + 1 >= source.length || /\s/.test(source[i + 1]))) {
       if (ch === "." && /\b(?:e\.g|i\.e|etc|approx|rs|no|mr|mrs|dr)$/i.test(source.slice(Math.max(0, i - 7), i))) continue;
       push(i + 1);
     }
@@ -118,7 +119,7 @@ export const toNumber = (word: string): number =>
 /** Rough word stems, good enough to compare "ordering cakes" with "order cakes". */
 export function stems(text: string): string[] {
   return fold(text)
-    .text.split(/[^\p{L}\p{N}]+/u)
+    .text.split(/[^\p{L}\p{M}\p{N}]+/u)
     .filter(Boolean)
     .map((w) => NUMBER_WORDS[w] ?? w)
     .map((w) => (w.length > 4 ? w.replace(/(?:ings?|ers?|ed|es|s|ly)$/, "") : w.length === 4 ? w.replace(/s$/, "") : w));

@@ -18,6 +18,12 @@ const NEEDS: Partial<Record<DecisionId, { words: RegExp; missing: string }>> = {
     missing: "This does not say how people pay.",
   },
 };
+/** The same words in Hindi. Without them, a clear Hindi answer would look like no answer. */
+const NEEDS_HI: Partial<Record<DecisionId, RegExp>> = {
+  budget: /[०-९]|बजट|रुप[एय]|लाख|हज\u093c?ार|करोड|सीमा|ज\u093c?्यादा|अधिकतम|तय|पक्क/u,
+  deadline: /[०-९]|जनवरी|फ\u093c?रवरी|मार्च|अप्रैल|मई|जून|जुलाई|अगस्त|सितंबर|अक्टूबर|नवंबर|दिसंबर|हफ\u093c?्त|महीन|साल|दिन|तारीख|पहले|तक|जल्दी|दि?ी?वाली|होली|ईद|कल|शादी|तय|पक्क/u,
+  payment: /ऑनलाइन|नकद|कैश|कार्ड|भुगतान|दुकान|डिलीवरी|दोनों|मुफ\u093c?्त|बैंक|एडवांस|यूपीआई|कोई नहीं/u,
+};
 /** Topics that are easy to recognise. When an answer is clearly about one of these, it may belong to another question. */
 const TOPICS: { id: DecisionId; name: string; words: RegExp }[] = [
   { id: "style", name: "the look", words: /\b(?:colou?rs?|logo|fonts?|theme|cosy|cozy|minimal\w*|elegant)\b/i },
@@ -32,7 +38,7 @@ const SMALL = new Set(stems("have with this that will should them your need want
 export function offTopic(id: DecisionId, words: string): string {
   const need = NEEDS[id];
   const other = OPEN_ENDED.has(id) ? undefined : TOPICS.find((t) => t.id !== id && t.words.test(words));
-  if (need) return need.words.test(words) ? "" : `${need.missing}${other ? ` It sounds like an answer about ${other.name}.` : ""}`;
+  if (need) return need.words.test(words) || NEEDS_HI[id]?.test(words.normalize("NFC")) ? "" : `${need.missing}${other ? ` It sounds like an answer about ${other.name}.` : ""}`;
   if (!other || DECISION[id].keywords.test(words)) return "";
   const asked = new Set(stems(DECISION[id].question).filter((s) => s.length > 3 && !SMALL.has(s)));
   return stems(words).some((s) => asked.has(s)) ? "" : `This sounds like an answer about ${other.name}, not about this question.`;
@@ -44,20 +50,22 @@ const LATER = [
   /^(?:it )?(?:all )?depends\b/i,
   /^(?:(?:i|we) (?:have )?)?(?:no idea|no clue|not sure|unsure|don['’]?t know|do not know|hmm+|umm*|tbd|tbc|later|skip|pass|next(?: question)?(?: please)?|call me|ask me later|to be (?:decided|confirmed))(?: (?:yet|now|later|please|about (?:this|that|it)))*$/i,
   /\b(?:pata nahi|pata nahin|maloom nahi|baad mein?|baad me|dekhte hain|soch ke|sochna hai|puch ?ke|puchna hai)\b/i,
+  /(?:पता|मालूम) नहीं|देखते हैं|सोच ?कर|सोचना है|पूछ ?कर|पूछना (?:है|होगा|पड\u093c?ेगा)|^(?:अभी )?बाद में$|बाद में (?:बता|देख|सोच|तय)|^अभी तय नहीं/u,
   /^(?:what|which|how|kya|kaun)\b.*\b(?:suggest|recommend|think|advise|better|best)\b/i,
 ];
 const YOURS = /^(?:you (?:can )?(?:decide|choose|pick|suggest|tell me|tell us)|up to you|as you (?:like|think|wish|prefer|say)|your (?:choice|call|wish)|whatever(?: is (?:normal|usual|best|fine|easy|easiest)| you .*)?|no preference|anything(?: is fine| works)?|(?:aap|tum) (?:decide|dekh lo|bata|batao|hi).*|jo (?:aap|theek|thik|sahi).*)$/i;
+const YOURS_HI = /^(?:आप|तुम) (?:ही |लोग )?(?:तय|देख|बता|चुन|सुझा).*$|^जो (?:आप|सही|ठीक|अच्छा).*$/u;
 /** Says why these words put the question off, or "" when they answer something. `id` is the decision, when there is one. */
 export function putOff(words: string, id?: DecisionId): string {
-  const w = words.replace(/\s+/g, " ").trim().replace(/[.!,…]+$/, "");
-  if (YOURS.test(w)) return "The client leaves this to you. Write what you choose, so they can still say no.";
+  const w = words.replace(/\s+/g, " ").trim().replace(/[.!,…।]+$/, "").normalize("NFC");
+  if (YOURS.test(w) || YOURS_HI.test(w)) return "The client leaves this to you. Write what you choose, so they can still say no.";
   // For "Who approves the work", deciding and checking is the answer.
   if (id === "approver" && /^(?:i|we)\b.{0,6}\b(?:decide|check|confirm|see)\b/i.test(w)) return "";
   return LATER.some((r) => r.test(w)) ? "The client puts this off. It is not an answer yet." : "";
 }
 /** "Yes" answers a yes or no question. It does not say which of two ways the client wants. */
 export const bareYes = (words: string, question: string) =>
-  /^(?:yes|yeah|yep|ok|okay|sure|fine|haan?|ji|right)[.! ]*$/i.test(words.trim()) && (!/(?:^|[.!?,“”"]\s*)(?:and |but )?(?:do|does|is|are|can|could|will|would|should|have|has|must|may)\b/i.test(question) || /,? or\b/i.test(question)) ? "A yes alone does not say which one." : "";
+  /^(?:yes|yeah|yep|ok|okay|sure|fine|haan?|ji|right|हाँ|हां|जी|जी हाँ|ठीक है|ठीक)[.! ।]*$/i.test(words.trim()) && (!/(?:^|[.!?,“”"]\s*)(?:and |but )?(?:do|does|is|are|can|could|will|would|should|have|has|must|may)\b/i.test(question) || /,? or\b/i.test(question)) ? "A yes alone does not say which one." : "";
 
 /** The decision a vague phrase is about, when the phrase itself says so: "around ₹60,000" is about the budget. */
 export const topicOf = (phrase: string): DecisionId | null =>

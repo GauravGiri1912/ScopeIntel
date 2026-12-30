@@ -26,14 +26,21 @@ export function chatUrl(text: string, digits = ""): string {
 
 const line = (s: string) => s.replace(/\s+/g, " ").trim();
 /** The only facts in it: the two names, the title the client sees on the page anyway, and the link. */
-export function inviteText(i: { kind: "questions" | "agree"; client: string; from: string; title: string; url: string }): string {
+export function inviteText(i: { kind: "questions" | "agree"; client: string; from: string; title: string; url: string; /** The client has not answered yet. */ again?: boolean; hindi?: boolean }): string {
   const hi = `Hi${line(i.client) ? ` ${line(i.client)}` : ""}${line(i.from) ? `, this is ${line(i.from)}` : ""}.`;
   const about = line(i.title) ? ` about “${line(i.title).slice(0, 120)}”` : "";
+  const too = i.hindi ? "\n\nYou can also read it in Hindi.\nआप इसे हिन्दी में भी पढ़ सकते हैं।" : "";
+  if (i.again) return i.kind === "questions"
+    ? `${hi}\n\nA small reminder of my questions${about}. You can skip any of them, and “Not sure yet” is a fine answer too:\n${i.url}${too}\n\nThank you!`
+    : `${hi}\n\nA small reminder${about}. Please read what I wrote down, then say yes or tell me what should change:\n${i.url}\n\nThank you!`;
   return i.kind === "questions"
-    ? `${hi}\n\nI have a few quick questions${about}. Most of them take one tap, and you do not need an account:\n${i.url}\n\nThank you!`
+    ? `${hi}\n\nI have a few quick questions${about}. Most of them take one tap, and you do not need an account:\n${i.url}${too}\n\nThank you!`
     : `${hi}\n\nI wrote down what we agreed${about}. Please read it, then say yes or tell me what should change:\n${i.url}\n\nThank you!`;
 }
 export const askText = (from: string, title: string) => `Hi${line(from) ? ` ${line(from)}` : ""}, I have a question about “${line(title).slice(0, 120)}”.`;
+
+/** Whole days since the link was made. A reminder on the first day would only annoy. */
+export const daysSince = (at: string, now = Date.now()) => { const d = Math.floor((now - Date.parse(at)) / 86_400_000); return Number.isFinite(d) && d > 0 ? d : 0; };
 
 /** A link to this computer or home network cannot be opened by a client somewhere else. */
 export const onlyHere = (host: string) => /^(?:localhost(?::\d+)?$|\[?::1|(?:127|10)(?:\.\d+){3}|0\.0\.0\.0|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.)/i.test(host) || /\.local(?::\d+)?$/i.test(host);

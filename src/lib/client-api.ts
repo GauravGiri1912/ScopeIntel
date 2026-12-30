@@ -59,9 +59,12 @@ export const requestReply = (input: ReplyRequest, signal?: AbortSignal, onCall?:
 export const requestVerdicts = (input: CheckRequest, signal?: AbortSignal, onCall?: (c: Call) => void) =>
   call("/api/check", "POST", input, z.object({ verdicts: z.array(VerdictSchema), call: CallSchema.optional() }), signal).then((r) => { if (r.call) onCall?.(r.call); return r.verdicts; });
 
+export const requestHindi = (lines: string[], signal?: AbortSignal) =>
+  call("/api/translate", "POST", { lines }, z.object({ lines: z.record(z.string(), z.string()), call: CallSchema.optional() }), signal);
+
 /* ---------- The client's link ---------- */
 
-const AnswersSchema = z.object({ answers: z.array(z.object({ id: z.string(), text: z.string(), unsure: z.boolean() })), extra: z.string(), agree: z.object({ ok: z.boolean(), name: z.string() }).optional() });
+const AnswersSchema = z.object({ answers: z.array(z.object({ id: z.string(), text: z.string(), unsure: z.boolean() })), extra: z.string(), lang: z.enum(["hi"]).optional(), agree: z.object({ ok: z.boolean(), name: z.string() }).optional() });
 const StatusSchema = z.object({ id: z.string(), status: z.enum(["waiting", "answered", "closed"]), answers: AnswersSchema.nullable(), answeredAt: z.string().nullable(), expired: z.boolean() });
 export type LinkStatus = z.infer<typeof StatusSchema>;
 export const makeLink = (project: string, page: unknown) => call(`/api/projects/${project}/share`, "POST", page, z.object({ id: z.string(), token: z.string(), expires: z.string() }));

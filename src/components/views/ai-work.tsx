@@ -9,6 +9,7 @@ const JOB: Record<Step["job"], [title: string, unit: string, stopped: string]> =
   imagine: ["Thought of everyday moments", "moments returned", "left out by code"],
   test: ["Looked for an answer to each moment", "moments judged", "not accepted by code"],
   reply: ["Read a reply", "quotes returned", "refused by code"],
+  translate: ["Translated your questions into Hindi", "lines returned", "refused by code"],
 };
 const WHY: Record<string, string> = { rate_limited: "was busy", timeout: "took too long", unavailable: "could not be reached", invalid_output: "gave an unusable answer", not_configured: "is not set up" };
 

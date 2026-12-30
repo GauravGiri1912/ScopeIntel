@@ -42,7 +42,7 @@ export function CopyButton({ text, label = "Copy", what, className = "btn-quiet"
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
   return (
-    <button type="button" className={className} aria-label={`${label}: ${what}`} onClick={async () => {
+    <button type="button" className={className} aria-label={`${state === "done" ? "Copied" : state === "failed" ? "Copy failed" : label}: ${what}`} onClick={async () => {
       const copied = text();
       const ok = await copyText(copied);
       setState(ok ? "done" : "failed");

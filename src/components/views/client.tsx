@@ -1,9 +1,9 @@
 "use client";
 import { encode } from "uqr";
-import { Check, ExternalLink, Link2, Plus } from "lucide-react";
+import { Check, ExternalLink, Languages, Link2, Plus } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { newId } from "@/lib/assemble";
-import { ApiError, closeLink, makeLink } from "@/lib/client-api";
+import { ApiError, closeLink, makeLink, requestHindi } from "@/lib/client-api";
 import { openAssumptions } from "@/lib/assumptions";
 import { DECISION } from "@/lib/decisions";
 import { linkText, messageOf, PRIORITY_LABEL } from "@/lib/output";
@@ -12,10 +12,12 @@ import { baseline, compare, latest } from "@/lib/agreed";
 import { parseChat, type Chat } from "@/lib/chat";
 import { ChatPicker } from "../chat-picker";
 import { ContactChoice, ShareWhatsApp, useContact } from "../whatsapp";
+import { fitsHindi, hindiPage, linesToTranslate, type Lines } from "@/lib/hindi";
+import { daysSince } from "@/lib/whatsapp";
 import { applyProposal, canSave, targetLabel } from "@/lib/reply";
 import { acceptCheck, refuseCheck, toReview } from "@/lib/review";
 import { pastedRound } from "@/lib/rounds";
-import type { Brief, Check as Situation, Proposal, Question } from "@/lib/schema";
+import { MAX_STEPS, type Brief, type Check as Situation, type Proposal, type Question, type Step } from "@/lib/schema";
 import { runDiff } from "@/lib/situations";
 import { saveNow, useSaveState } from "@/lib/store";
 import { replyLabel, useProject } from "../project";
@@ -56,6 +58,24 @@ const pageOf = (b: Brief) => {
   };
 };
 
+/** The client's own words among the options stay as they are. */
+const quotedIn = (b: Brief) => b.questions.filter((q) => q.related.kind === "contradiction").map((q) => q.id);
+/** Hindi for one page. When the AI cannot help, our own sentences are still in Hindi and the rest stays in English. */
+async function inHindi(b: Brief, page: Asked, before: Lines) {
+  const quoted = quotedIn(b), need = linesToTranslate(page, quoted).filter((l) => !before[l]);
+  let ai = before, busy = false, step: Step | null = null;
+  if (need.length) try {
+    const r = await requestHindi(need);
+    ai = { ...before, ...r.lines };
+    if (r.call) step = { ...r.call, job: "translate", made: Object.keys(r.lines).length, stopped: Object.entries(r.lines).filter(([en, hi]) => !fitsHindi(en, hi)).length };
+  } catch { busy = true; }
+  return { hindi: { ...hindiPage(page, quoted, ai), busy }, step };
+}
+type Asked = ReturnType<typeof pageOf>["page"];
+type Hindi = NonNullable<NonNullable<Brief["share"]>["hindi"]>;
+/** Changes when a question or a guess changes, so an old translation is never used for new words. */
+const wording = (p: Asked) => JSON.stringify([p.questions.map((q) => [q.text, q.options]), p.assumptions]);
+
 function Ask() {
   const { b, change } = useProject();
   const save = useSaveState();
@@ -66,14 +86,28 @@ function Ask() {
   const assumed = b.assumptions.filter((a) => b.decisions.some((d) => d.id === a.decision && (d.status === "missing" || d.status === "unclear")));
   const nothing = !picked.length && !openAssumptions(b).length;
   const contact = useContact(b.id);
+  const [hindi, setHindi] = useState(false);
+  const [draft, setDraft] = useState<(Hindi & { of: string }) | null>(null);
+  const checked = hindi && draft?.of === wording(pageOf(b).page) ? draft : null;
+  /** The Hindi is shown to the user first. The link is made with the next press. */
+  const translate = async () => {
+    setBusy(true); setError("");
+    const { page } = pageOf(b);
+    const { hindi: h, step } = await inHindi(b, page, draft?.lines ?? {});
+    setDraft({ ...h, of: wording(page) });
+    if (step) change((x) => ({ ...x, steps: [...x.steps, step].slice(-MAX_STEPS) }));
+    setBusy(false);
+  };
   const make = async () => {
     if (contact.problem) return setError(contact.problem);
     setBusy(true); setError("");
     try {
       if (!(await saveNow(b.id))) throw new ApiError("offline", "The project must be saved online first, and that did not work. Check your connection and try again.");
       const { page, items, sent } = pageOf(b);
-      const link = await makeLink(b.id, { ...page, ...contact.page });
-      change((x) => ({ ...x, sent, share: { ...link, at: new Date().toISOString(), sent, items } }));
+      // A line the user emptied stays in English.
+      const more: Hindi | null = checked && { left: checked.left, busy: checked.busy, lines: Object.fromEntries(Object.entries(checked.lines).map(([en, hi]) => [en, hi.trim()]).filter(([, hi]) => hi)) };
+      const link = await makeLink(b.id, { ...page, ...contact.page, ...(more ? { hi: more.lines } : {}) });
+      change((x) => ({ ...x, sent, share: { ...link, at: new Date().toISOString(), sent, items, ...(more ? { hindi: more } : {}) } }));
     } catch (e) { setError(e instanceof ApiError ? e.message : "The link could not be made. Please try again."); }
     setBusy(false);
   };
@@ -92,7 +126,10 @@ function Ask() {
 
       <div className="mt-6 rounded-xl bg-canvas p-4 sm:p-5">
         <div className="grid gap-4 md:grid-cols-[1fr_auto] md:items-end"><label className="font-semibold">Your name, as the client sees it<input value={b.from} maxLength={80} onChange={(e) => change((x) => ({ ...x, from: e.target.value }))} placeholder="Optional" autoComplete="name" className="field mt-1 block max-w-sm font-normal" /></label>
-          <button type="button" className="btn-mark px-6" disabled={busy || nothing || save === "browser"} onClick={make}><Link2 size={19} aria-hidden="true" />{busy ? "Making the link" : "Make the client link"}</button></div>
+          <button type="button" className="btn-mark px-6" disabled={busy || nothing || save === "browser"} onClick={hindi && !checked ? translate : make}>{hindi && !checked ? <Languages size={19} aria-hidden="true" /> : <Link2 size={19} aria-hidden="true" />}{hindi && !checked ? (busy ? "Translating" : "Translate, then check it") : busy ? "Making the link" : "Make the client link"}</button></div>
+        {save !== "browser" && <div className="mt-3"><Switch on={hindi} label="Let the client read and answer in Hindi" onChange={setHindi}>Let the client read and answer in Hindi</Switch>
+          {hindi && <p className="mt-1 text-sm text-soft">An AI service translates your questions. Your client can switch languages and always sees the English too. You check the Hindi before the link is made.</p>}
+          {checked && <HindiReview h={checked} disabled={busy} onChange={(en, hi) => setDraft({ ...checked, lines: { ...checked.lines, [en]: hi } })} />}</div>}
         {save !== "browser" && <ContactChoice c={contact} />}
         <p className="mt-3 text-[0.9375rem] text-soft">{save === "browser" ? "Links need the online database, and it is not set up here. Copy the message below instead." : "The page shows only these questions and guesses, and the project title. Anyone with the link can answer it, once. It stops working after 30 days."}</p>
         {error && <p role="alert" className="mt-3 font-semibold text-stop">{error}</p>}
@@ -135,6 +172,7 @@ function OpenLink() {
   const [error, setError] = useState("");
   const [asking, setAsking] = useState(false);
   const url = `${location.origin}/c/${share.token}`;
+  const waited = daysSince(share.at);
   const close = async () => {
     try { await closeLink(b.id, share.id); act("Link closed", (x) => ({ ...x, share: null })); } catch (e) { setError(e instanceof ApiError ? e.message : "The link could not be closed. Please try again."); }
   };
@@ -142,14 +180,29 @@ function OpenLink() {
     <section aria-labelledby="link-title" data-testid="open-link" className="rounded-card bg-ink p-5 text-white on-dark sm:p-7">
       <h2 id="link-title" className="text-2xl font-extrabold">{link.answered ? "Your client answered" : link.expired ? "This link has expired" : "Send this link to your client"}</h2>
       <p className="mt-1.5 text-white/85">{link.answered ? "Read the answers and run the same test again." : link.expired ? "Close it and make a new one." : `${share.items.length} ${share.items.length === 1 ? "point" : "points"} to answer. Works on a phone, without an account. This page looks for answers by itself.`}</p>
+      {!link.answered && !link.expired && waited > 0 && <p data-testid="waited" className="mt-2 font-semibold">No answer for {waited} {waited === 1 ? "day" : "days"}. A reminder is ready under “Share via WhatsApp”.</p>}
       {asking && <Confirm title="Close this link?" text="Your client can no longer answer it. You can make a new one after that." yes="Close the link" onYes={() => void close()} onClose={() => setAsking(false)} />}
       {link.answered ? <button type="button" className="btn-mark mt-5" onClick={link.bring} disabled={link.busy}>{link.busy ? "Reading and testing" : "Read the answers and test again"}</button>
-        : <div className="mt-5 flex flex-wrap items-start gap-x-6 gap-y-4"><div className="min-w-0 flex-1 basis-72"><div className="flex flex-wrap gap-2">{!link.expired && <ShareWhatsApp b={b} kind="questions" url={url} dark />}<CopyButton className="btn border border-white/40 hover:bg-white/10" label="Copy link" what="client link" text={() => url} /><a href={url} target="_blank" rel="noreferrer" className="btn border border-white/40 hover:bg-white/10">Answer as the client<ExternalLink size={17} aria-hidden="true" /></a><input readOnly value={url} aria-label="Client link" onFocus={(e) => e.target.select()} className="min-h-11 w-full min-w-0 basis-full rounded-ctl bg-white px-3.5 font-medium text-ink" /></div><p className="mt-3 text-sm text-white/80">Trying it yourself? You can look without sending. The first answers sent are the ones that count.</p></div>
+        : <div className="mt-5 flex flex-wrap items-start gap-x-6 gap-y-4"><div className="min-w-0 flex-1 basis-72"><div className="flex flex-wrap gap-2">{!link.expired && <ShareWhatsApp b={b} kind="questions" url={url} at={share.at} hindi={!!share.hindi} dark />}<CopyButton className="btn border border-white/40 hover:bg-white/10" label="Copy link" what="client link" text={() => url} /><a href={url} target="_blank" rel="noreferrer" className="btn border border-white/40 hover:bg-white/10">Answer as the client<ExternalLink size={17} aria-hidden="true" /></a><input readOnly value={url} aria-label="Client link" onFocus={(e) => e.target.select()} className="min-h-11 w-full min-w-0 basis-full rounded-ctl bg-white px-3.5 font-medium text-ink" /></div><p className="mt-3 text-sm text-white/80">Trying it yourself? You can look without sending. The first answers sent are the ones that count.</p></div>
           {!link.expired && <figure className="flex items-center gap-3 max-sm:hidden"><Qr text={url} /><figcaption className="w-24 text-sm text-white/85">Scan it to open the page on a phone</figcaption></figure>}</div>}
       {error && <p role="alert" className="mt-3 font-semibold text-marker">{error}</p>}
+      {share.hindi && <p data-testid="hindi" className="mt-4 text-[0.9375rem]">Your client can read this page in Hindi. {inEnglish(share.hindi)}</p>}
       <details className="mt-4 text-[0.9375rem]"><summary className="min-h-9 content-center font-semibold">What the page asks</summary><p className="mt-1 whitespace-pre-wrap text-white/85">{share.sent}</p></details>
       {!link.answered && <button type="button" className="mt-2 min-h-11 font-semibold text-white/85 underline underline-offset-4 hover:text-white" onClick={() => setAsking(true)}>Close the link and change the questions</button>}
     </section>
+  );
+}
+
+const inEnglish = ({ left, busy }: Hindi) => (left ? `${left} ${left === 1 ? "point stays" : "points stay"} in English. ${busy ? "The AI could not translate now." : "The Hindi did not pass the checks in our code."}` : "");
+/** The AI can misspell a word, and code cannot see that. So a person reads every line before the client does. */
+function HindiReview({ h, disabled, onChange }: { h: Hindi; disabled: boolean; onChange: (en: string, hi: string) => void }) {
+  const all = Object.entries(h.lines);
+  return (
+    <div data-testid="hindi-review" className="mt-3 rounded-xl bg-white p-4"><h3 className="text-lg font-bold">Check the Hindi</h3>
+      <p className="text-[0.9375rem] text-soft">Our code checked numbers, quotes and “not”. It cannot see a wrong word, so correct any line here. An empty line stays in English.</p>
+      {h.left > 0 && <p role="status" className="mt-2 font-semibold">{inEnglish(h)}</p>}
+      {all.length > 0 && <ul tabIndex={0} aria-label="Hindi lines" className="mt-2 max-h-96 divide-y divide-line overflow-y-auto pr-1">{all.map(([en, hi]) => <li key={en}><label className="grid gap-x-5 gap-y-1 py-2.5 sm:grid-cols-2 sm:items-center"><span className="text-[0.9375rem] text-soft">{en}</span><textarea lang="hi" rows={hi.length > 45 ? 2 : 1} maxLength={900} value={hi} disabled={disabled} onChange={(e) => onChange(en, e.target.value)} className="field block resize-none py-2" /></label></li>)}</ul>}
+    </div>
   );
 }
 
@@ -219,7 +272,8 @@ function Round() {
   return (
     <section id="round" aria-labelledby="round-title" data-testid="round" className="card overflow-hidden">
       <div className="bg-good-soft px-4 py-5 sm:px-6"><h2 id="round-title" className="text-2xl font-extrabold">{replyLabel(b, last.id)}{diff && b.runs[at].results.length > 0 && `: ${settled} of ${b.runs[at].results.length} situations settled`}</h2>
-        {diff && (diff.settled.length + diff.reopened.length + diff.changed.length > 0 ? <div className="mt-3 grid gap-x-8 gap-y-3 md:grid-cols-2"><Moved title="Answered now" kind="confirmed" list={diff.settled} /><Moved title="Open again" kind="unclear" list={diff.reopened} /><Moved title="Different answer now" kind="confirmed" list={diff.changed} /></div> : <p className="mt-1 text-soft">No situation changed.</p>)}</div>
+        {diff && (diff.settled.length + diff.reopened.length + diff.changed.length > 0 ? <div className="mt-3 grid gap-x-8 gap-y-3 md:grid-cols-2"><Moved title="Answered now" kind="confirmed" list={diff.settled} /><Moved title="Open again" kind="unclear" list={diff.reopened} /><Moved title="Different answer now" kind="confirmed" list={diff.changed} /></div> : <p className="mt-1 text-soft">No situation changed.</p>)}
+        {last.hindi && <p data-testid="in-hindi" className="mt-2 text-[0.9375rem]">Your client read the questions in Hindi. Tapped answers are shown as the English option they stand for.</p>}</div>
       <div className="px-4 py-4 sm:px-6">
         <div className="flex flex-wrap items-center justify-between gap-3"><h3 className="text-lg font-bold">{total ? `${total} ${total === 1 ? "point" : "points"} for you to review` : last.proposals.length || b.checks.some((c) => c.evidence?.msg === last.id) ? "Everything is reviewed" : "Nothing could be matched to a point"}{last.engine === "basic" && !last.share && <span className="tag ml-2 bg-ask-soft">No AI used</span>}</h3></div>
         {!last.proposals.length && !b.checks.some((c) => c.evidence?.msg === last.id) && <p className="mt-1 text-soft">Paste the reply again with a little more of its text, or write the answers in yourself.</p>}

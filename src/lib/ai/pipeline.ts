@@ -4,7 +4,7 @@ import { ReadingSchema, replyReadingSchema, SituationsSchema, VerdictSchema } fr
 import { applyRun, decide } from "../situations";
 import { locate } from "../text";
 import { z } from "zod";
-import { JUDGE_SYSTEM, judgePrompt, readerPrompt, READER_SYSTEM, replyPrompt, REPLY_SYSTEM, SITUATION_SYSTEM, situationPrompt } from "./prompts";
+import { JUDGE_SYSTEM, judgePrompt, readerPrompt, READER_SYSTEM, replyPrompt, REPLY_SYSTEM, HINDI_SYSTEM, hindiPrompt, SITUATION_SYSTEM, situationPrompt } from "./prompts";
 import { generateFirst, type AIProvider } from "./provider";
 
 /** What the screen shows while it works. Every line comes from a step that has really finished. */
@@ -91,4 +91,12 @@ export async function analyze(ai: AIProvider[], request: string, signal: AbortSi
 export async function readReply(ai: AIProvider[], input: ReplyRequest, signal: AbortSignal, onCall?: (c: Call) => void): Promise<ReplyReading> {
   const schema = replyReadingSchema(input.open.map((p) => p.ref), input.settled.map((p) => p.ref), input.work.map((p) => p.ref));
   return (await generateFirst(ai, { tier: "reader", system: REPLY_SYSTEM, prompt: replyPrompt(input), schema, signal, onCall })).data;
+}
+
+/** Hindi for the client's page. The caller keeps only the lines that pass src/lib/hindi.ts. */
+export async function toHindi(ai: AIProvider[], lines: string[], signal: AbortSignal, onCall?: (c: Call) => void): Promise<Record<string, string>> {
+  const ids = lines.map((_, i) => `L${i + 1}`) as [string, ...string[]];
+  const schema = z.object({ lines: z.array(z.object({ id: z.enum(ids), hindi: z.string() })) });
+  const { data } = await generateFirst(ai, { tier: "reader", system: HINDI_SYSTEM, prompt: hindiPrompt(lines), schema, signal, onCall });
+  return Object.fromEntries(data.lines.map((l) => [lines[ids.indexOf(l.id)], l.hindi]));
 }

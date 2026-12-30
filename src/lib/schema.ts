@@ -150,6 +150,8 @@ const ReplySchema = z.object({
   sent: z.string().default(""),
   /** Set when the client answered through their own link. */
   share: z.string().default(""),
+  /** The client read the page in Hindi, so a tapped answer is our English option and not their wording. */
+  hindi: z.boolean().optional(),
 });
 export type Reply = z.infer<typeof ReplySchema>;
 
@@ -183,7 +185,7 @@ export type OwnChange = z.infer<typeof OwnChangeSchema>;
 
 /** One AI call that really happened: which model answered, which ones could not, and what the code did not accept. */
 const StepSchema = z.object({
-  job: z.enum(["read", "imagine", "test", "reply"]), model: z.string(), ms: z.number(),
+  job: z.enum(["read", "imagine", "test", "reply", "translate"]), model: z.string(), ms: z.number(),
   tried: z.array(z.object({ model: z.string(), why: z.string() })), made: z.number().int(), stopped: z.number().int(),
 });
 export type Step = z.infer<typeof StepSchema>;
@@ -216,7 +218,9 @@ export const BriefSchema = z.object({
   /** The name the client sees on their page. */
   from: z.string().max(80).default(""),
   /** The link that is waiting for an answer. */
-  share: z.object({ id: z.string(), token: z.string(), at: z.string(), expires: z.string(), sent: z.string(), items: z.array(z.object({ id: z.string(), kind: z.enum(["question", "assumption"]) })) }).nullable().default(null),
+  share: z.object({ id: z.string(), token: z.string(), at: z.string(), expires: z.string(), sent: z.string(), items: z.array(z.object({ id: z.string(), kind: z.enum(["question", "assumption"]) })),
+    /** The Hindi lines on the page by their English text, how many points stayed in English, and whether the AI could not help. */
+    hindi: z.object({ lines: z.record(z.string(), z.string()), left: z.number().int(), busy: z.boolean() }).optional() }).nullable().default(null),
   /** null = keep generating the message from the brief. A string = the user has edited it. */
   message: z.string().nullable(),
   /** The message as the user last copied it, so a reply such as "1. yes" can be matched to its question. */
@@ -270,3 +274,7 @@ export const ReplyRequestSchema = z.object({
   open: z.array(PointSchema).max(150), settled: z.array(PointSchema).max(150), work: z.array(PointSchema).max(60).default([]),
 });
 export type ReplyRequest = z.infer<typeof ReplyRequestSchema>;
+
+/** English lines from the client's page that still need Hindi. */
+export const TranslateRequestSchema = z.object({ lines: z.array(z.string().trim().min(1).max(600)).min(1).max(70) });
+export type TranslateRequest = z.infer<typeof TranslateRequestSchema>;
