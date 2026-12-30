@@ -12,7 +12,7 @@ Built by team hg6962250 for the HackTheFuture hackathon (Agentic AI Engineer · 
 
 ## How it works
 
-1. **Paste the client's message.** AI reads it. Every point needs an exact quote, and code checks the quote.
+1. **Paste the client's message, or a whole WhatsApp chat.** From a chat, only the client's words count. AI reads them. Every point needs an exact quote, and code checks the quote.
 2. **The project is tested.** AI fits seven fixed kinds of everyday trouble to this project. A second AI step looks for the answer in the client's words. No real quote, no pass.
 3. **The client answers.** You choose the questions and send one link. The client taps answers on a phone, without an account. You can also paste an email.
 4. **The same test runs again.** You see what is settled, what opened up again, and what else a change touches. Nothing enters the brief until you accept it.
@@ -26,6 +26,8 @@ Built by team hg6962250 for the HackTheFuture hackathon (Agentic AI Engineer · 
 ## What is worth a closer look
 
 - **AI suggests, code checks, the client decides.** Code can lower a label or restore the client's words. It can never raise a label.
+- **Your own words never prove anything.** In a chat, "5 pages, ok?" followed by "Haan" is not an agreement about pages. Code takes the chat apart, keeps only what the client wrote, and shows the short answers it did not use.
+- **You can see what the AI did.** Each project lists its AI calls: which model answered, which one was busy, how much came back and how much our code refused.
 - **No made-up score.** "Not safe to price yet" follows from rules anyone can read in `src/lib/readiness.ts`.
 - **Every line remembers why it is true.** If the opening moves from 14 March to 20 March, everything that rested on the old date is reopened, including settled situations.
 - **Guesses are said out loud.** Two rounds of changes, who approves, who pays for hosting: the usual silent assumptions are shown to the client as something to correct.
@@ -84,7 +86,7 @@ More: [architecture](docs/ARCHITECTURE.md) · [API](docs/API.md) · [deployment]
 - It works best with messages in English about websites, apps and software.
 - AI chooses the situations. Two runs on the same message can pick different ones, and a gap can be missed.
 - The checks are strict, so a clear point is sometimes marked unclear.
-- It reads pasted text and plain text files, not PDF or Word.
+- It reads pasted text, WhatsApp exports (.txt or .zip) and plain text files, not PDF, Word, pictures or voice messages.
 - There are no accounts. A cookie ties projects to one browser, so another device can open them only from a backup file.
 - An agreement is a shared note with a name and a date, not a legal signature. Nobody checks who typed the name.
 - A late wish is compared with the agreed version by its words. The same wish in very different words can be missed, so the user always decides.

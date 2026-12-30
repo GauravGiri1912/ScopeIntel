@@ -30,7 +30,7 @@ All routes work only from the app's own website. There is no public API key. Lim
 
 ## `POST /api/check` and `POST /api/reply`
 
-Both return an **unchecked** AI reading. `situations.ts` and `reply.ts` check every quote before anything is shown.
+Both return an **unchecked** AI reading, and `call`: the model that answered, the ones that could not and the time. `situations.ts` and `reply.ts` check every quote before anything is shown.
 
 ## Ownership
 

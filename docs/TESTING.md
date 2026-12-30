@@ -4,13 +4,15 @@ Unit tests, browser tests, types, lint and build: 30 December 2026. Real AI test
 
 | Check | Result |
 |---|---|
-| Unit tests (`npm test`) | 209 of 209 passed |
-| Browser tests (`npm run test:e2e`) | 38 of 38 passed: 19 workflows on desktop and phone sizes in Chromium |
+| Unit tests (`npm test`) | 224 of 224 passed |
+| Browser tests (`npm run test:e2e`) | 44 of 44 passed: 22 workflows on desktop and phone sizes in Chromium |
 | Real AI, first messages | 6 of 6 passed |
 | Real AI, client replies | 6 of 6 passed |
 | Real AI, 40 labelled questions | 21 of 21 open questions stayed open, 19 of 19 answered questions were settled |
 | Types, lint, production build | No errors |
 | `npm audit --omit=dev` | 0 known vulnerabilities |
+
+One WhatsApp chat was also read by the real AI on 30 December: the client's ₹50,000 reached the brief, the designer's ₹60,000 and five pages did not. That is one run, not a measurement.
 
 Browser tests use a real server, a real local database and real client links. Only the AI's answers are recorded, from a live run on 29 December. The server runs without a key, which tests the "AI is not available" path for real.
 
@@ -79,6 +81,8 @@ On 30 December we went through a fresh copy of the project looking for ways to g
 | A late wish as extra work, as part of the price, or not now | Unit, browser |
 | Nobody can agree to a line that a later answer put in doubt | Unit, browser |
 | History of own changes, and a backup opened in another browser | Unit, browser |
+| WhatsApp chats: five formats, zip export, system lines, long chats, own words never sent | Unit, browser |
+| The record of AI steps, and what the code refused | Unit, browser |
 | Hidden instructions in messages and replies | Unit, real AI |
 | Replies: numbered, changed mind, unsure, two sides, Hinglish | Unit, real AI |
 | Empty request, broken AI answer, no AI at all | Unit, browser |

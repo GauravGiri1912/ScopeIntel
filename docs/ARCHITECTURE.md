@@ -21,6 +21,10 @@ flowchart LR
   P --> B[Brief]
 ```
 
+## A chat
+
+`src/lib/chat.ts` takes a WhatsApp chat apart in the browser: exported from Android or iPhone, as .txt or .zip, or copied. The user says who the client is. Only those messages become the first message, without name labels, so a quote can never come from the user's own offer. A bare "ok" or "haan" is left out and shown next to the message it followed. When a chat is too long, the newest messages are kept and the rest is counted.
+
 ## First message
 
 1. `POST /api/analyze` runs two AI calls side by side. The reader sorts what the message says. The other call writes situations. The screen shows each step when it has really finished.
@@ -82,6 +86,8 @@ The comparison looks for shared words, so it can miss the same wish in very diff
 | 3. Groq | `openai/gpt-oss-120b` | `openai/gpt-oss-20b` |
 
 One analysis makes three calls and one reply makes one or two. The next provider is tried when one is busy, slow or gives a malformed answer twice. A refusal is final. Gemini's free plan allowed 15 calls a minute for each model on 28 December 2026, so the work is spread over two models. The Groq model writes weaker situations, so code drops technical questions and risks that are not a sentence.
+
+Every call is kept in the project as a step: the model that answered, the ones that could not, the time, how much came back and how much the code did not accept. The Overview shows them.
 
 ## Data
 
