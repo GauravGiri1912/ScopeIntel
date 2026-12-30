@@ -125,12 +125,12 @@ function Ask() {
           <Switch on={a.include} label={`Tell the client our guess about ${DECISION[a.decision].label}`} onChange={(include) => change((x) => ({ ...x, assumptions: x.assumptions.map((y) => (y.decision === a.decision ? { ...y, include } : y)) }))} /></li>)}</ul></div>}
 
       <div className="mt-6 rounded-xl bg-canvas p-4 sm:p-5">
-        <div className="grid gap-4 md:grid-cols-[1fr_auto] md:items-end"><label className="font-semibold">Your name, as the client sees it<input value={b.from} maxLength={80} onChange={(e) => change((x) => ({ ...x, from: e.target.value }))} placeholder="Optional" autoComplete="name" className="field mt-1 block max-w-sm font-normal" /></label>
-          <button type="button" className="btn-mark px-6" disabled={busy || nothing || save === "browser"} onClick={hindi && !checked ? translate : make}>{hindi && !checked ? <Languages size={19} aria-hidden="true" /> : <Link2 size={19} aria-hidden="true" />}{hindi && !checked ? (busy ? "Translating" : "Translate, then check it") : busy ? "Making the link" : "Make the client link"}</button></div>
+        <label className="block font-semibold">Your name, as the client sees it<input value={b.from} maxLength={80} onChange={(e) => change((x) => ({ ...x, from: e.target.value }))} placeholder="Optional" autoComplete="name" className="field mt-1 block max-w-sm font-normal" /></label>
         {save !== "browser" && <div className="mt-3"><Switch on={hindi} label="Let the client read and answer in Hindi" onChange={setHindi}>Let the client read and answer in Hindi</Switch>
           {hindi && <p className="mt-1 text-sm text-soft">An AI service translates your questions. Your client can switch languages and always sees the English too. You check the Hindi before the link is made.</p>}
           {checked && <HindiReview h={checked} disabled={busy} onChange={(en, hi) => setDraft({ ...checked, lines: { ...checked.lines, [en]: hi } })} />}</div>}
         {save !== "browser" && <ContactChoice c={contact} />}
+        <button type="button" className="btn-mark mt-4 px-6" disabled={busy || nothing || save === "browser"} onClick={hindi && !checked ? translate : make}>{hindi && !checked ? <Languages size={19} aria-hidden="true" /> : <Link2 size={19} aria-hidden="true" />}{hindi && !checked ? (busy ? "Translating" : "Translate, then check it") : busy ? "Making the link" : "Make the client link"}</button>
         <p className="mt-3 text-[0.9375rem] text-soft">{save === "browser" ? "Links need the online database, and it is not set up here. Copy the message below instead." : "The page shows only these questions and guesses, and the project title. Anyone with the link can answer it, once. It stops working after 30 days."}</p>
         {error && <p role="alert" className="mt-3 font-semibold text-stop">{error}</p>}
       </div>
