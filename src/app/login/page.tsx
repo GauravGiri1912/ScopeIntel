@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { Entry } from "@/components/account";
 import { safeNext } from "@/lib/next-path";
+import { googleReady } from "@/lib/server/google";
 export const metadata: Metadata = { title: "Sign in" };
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  return <Entry mode="login" next={safeNext((await searchParams).next)} />;
+  const q = await searchParams;
+  return <Entry mode="login" next={safeNext(q.next)} google={googleReady()} problem={String(q.problem ?? "")} />;
 }

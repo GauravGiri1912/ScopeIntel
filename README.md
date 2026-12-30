@@ -90,7 +90,7 @@ More: [architecture](docs/ARCHITECTURE.md) · [API](docs/API.md) · [deployment]
 - AI chooses the situations. Two runs on the same message can pick different ones, and a gap can be missed.
 - The checks are strict, so a clear point is sometimes marked unclear.
 - It reads pasted text, WhatsApp exports (.txt or .zip) and plain text files, not PDF, Word, pictures or voice messages.
-- An account is optional. Without one, a cookie ties projects to one browser. ScopeIntel sends no email, so an address is not verified, and a lost password can be reset only with the recovery code shown at sign-up.
+- An account is optional. Without one, a cookie ties projects to one browser. ScopeIntel sends no email, so an address is confirmed only by continuing with Google. An address typed with a password is marked "not confirmed", and a lost password can be reset only with the recovery code shown at sign-up.
 - An agreement is a shared note with a name and a date, not a legal signature. Nobody checks who typed the name.
 - A late wish is compared with the agreed version by its words. The same wish in very different words can be missed, so the user always decides.
 - "Share via WhatsApp" opens WhatsApp with the message typed. The app cannot know whether it was sent, delivered or read, or whether a number uses WhatsApp.

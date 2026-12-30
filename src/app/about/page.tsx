@@ -53,7 +53,7 @@ export default function About() {
         <H id="privacy">Your data</H>
         <ul className="list-disc space-y-2 pl-5">
           <li>An account is optional. Without one, a random key in a browser cookie connects you to your projects, so clearing cookies means losing access to the online copy. With one, you open them on any device.</li>
-          <li>An account holds your name, your email and a hash of your password. We never send email, so keep the recovery code you get at sign-up. You can delete the account with everything in it.</li>
+          <li>An account holds your name, your email and a hash of your password. If you continue with Google, Google confirms that the email is yours and gives us only your name, email and an account number, never your password. We never send email, so keep the recovery code you get when you choose a password. You can delete the account with everything in it.</li>
           <li>Projects are saved in this browser and in our database. Deleting a project deletes its online copy, its link and the client’s answers.</li>
           <li>The client’s page shows the project title, your name if you give one, and the questions and guesses you chose. An agreement page shows the lines of that version and the price instead. Neither shows anything else. Anyone who has the link can open it.</li>
           <li>From a chat, your own messages and everybody’s name labels are not sent to the AI. The short answers we did not use are saved with the message before them, so you can check them.</li>

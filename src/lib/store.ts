@@ -7,7 +7,7 @@
 import { forget as forgetNumbers, forgetAll as forgetAllNumbers } from "./whatsapp";
 import { useSyncExternalStore } from "react";
 import { z } from "zod";
-import { ApiError, call } from "./client-api";
+import { AccountSchema, ApiError, call } from "./client-api";
 import { BriefSchema, type Brief } from "./schema";
 
 const KEY = "scopeintel:projects:v2";
@@ -16,8 +16,7 @@ const GONE = "scopeintel:deleted:v2";
 const WHO = "scopeintel:account:v1";
 const MAX_PROJECTS = 60;
 export type SaveState = "loading" | "saving" | "saved" | "offline" | "browser" | "failed" | "signedout";
-export interface Account { id: string; name: string; email: string }
-const AccountSchema = z.object({ id: z.string(), name: z.string(), email: z.string() });
+export type Account = z.infer<typeof AccountSchema>;
 
 let cache: Brief[] | null = null;
 let state: SaveState = "loading";

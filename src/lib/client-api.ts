@@ -64,7 +64,8 @@ export const requestHindi = (lines: string[], signal?: AbortSignal) =>
 
 /* ---------- Accounts ---------- */
 
-const Who = z.object({ account: z.object({ id: z.string(), name: z.string(), email: z.string() }), moved: z.number(), left: z.number() });
+export const AccountSchema = z.object({ id: z.string(), name: z.string(), email: z.string(), confirmed: z.boolean(), hasPassword: z.boolean() });
+const Who = z.object({ account: AccountSchema, moved: z.number(), left: z.number() });
 const WithCode = Who.extend({ recovery: z.string() });
 export const createAccount = (x: { name: string; email: string; password: string }) => call("/api/account", "POST", x, WithCode);
 export const openAccount = (x: { email: string; password: string }) => call("/api/account/session", "POST", x, Who);

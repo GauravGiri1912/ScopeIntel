@@ -33,7 +33,7 @@ export async function DELETE(req: Request) {
     const me = await whoIs(db);
     if (!me) return signedOut();
     if (!(await mayTry(db, me.email))) return TOO_MANY();
-    if (!(await deleteAccount(db, me.id, data.password))) return wrong();
+    if (!(await deleteAccount(db, me.id, data.password))) return me.hasPassword ? wrong() : fail("wrong_password", "That is not the email of this account.", 403);
     await signOut(db);
     return NextResponse.json({ deleted: true });
   });

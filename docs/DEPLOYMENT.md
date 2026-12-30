@@ -12,6 +12,19 @@ The analysis route asks for up to 180 seconds. The Vercel plan must allow that.
 
 Without `DATABASE_URL` the app still opens. Projects then stay in the browser and client links are switched off.
 
+## Continue with Google
+
+Optional. Without the two keys the button is not shown, and accounts work with a password.
+
+1. Open https://console.cloud.google.com and make a project, or choose one.
+2. Open **Google Auth Platform**. Set the app name to `ScopeIntel`, add your support email, and choose **External** as the audience.
+3. Under **Clients**, make a client of the type **Web application**.
+4. Under **Authorized redirect URIs**, add your public address followed by `/api/account/google/callback`. For example: `https://scope-intel.vercel.app/api/account/google/callback`. To try it on your computer, add `http://localhost:3000/api/account/google/callback` too.
+5. Copy the client ID and the client secret into Vercel as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, for Production. Mark the secret as sensitive. Deploy again.
+6. Under **Audience**, choose **Publish app**. While it says "Testing", only the test users you list can sign in.
+
+`redirect_uri_mismatch` means that the address in step 4 is not exactly the one in the browser.
+
 ## Check the public link
 
 1. Open it in a private window, run "Bakery website" and wait for the result.

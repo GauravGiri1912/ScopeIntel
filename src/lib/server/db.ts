@@ -20,6 +20,9 @@ const SCHEMA = [
   `create table if not exists users (
     id text primary key, email text not null unique, name text not null, password text not null, recovery text not null,
     created_at timestamptz not null default now())`,
+  // Google's number for the person. It is filled in once Google has confirmed the address.
+  `alter table users add column if not exists google text`,
+  `create unique index if not exists users_google on users (google)`,
   `create table if not exists sessions (
     token_hash text primary key, user_id text not null references users (id) on delete cascade, expires_at timestamptz not null)`,
   `create index if not exists sessions_user on sessions (user_id)`,

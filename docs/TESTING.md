@@ -1,11 +1,11 @@
 # Testing
 
-Unit tests, browser tests, types, lint and build: 30 December 2026. Real AI tests: 29 December 2026. All on one Windows 11 computer. The public link was checked on 31 December 2026.
+Unit tests, browser tests, types, lint and build: 31 December 2026. Real AI tests: 29 December 2026. All on one Windows 11 computer. The public link was checked on 31 December 2026.
 
 | Check | Result |
 |---|---|
-| Unit tests (`npm test`) | 313 of 313 passed |
-| Browser tests (`npm run test:e2e`) | 62 of 62 passed: 31 workflows on desktop and phone sizes in Chromium |
+| Unit tests (`npm test`) | 318 of 318 passed |
+| Browser tests (`npm run test:e2e`) | 72 of 72 passed: 36 workflows on desktop and phone sizes in Chromium |
 | Real AI, first messages | 6 of 6 passed |
 | Real AI, client replies | 6 of 6 passed |
 | Real AI, 40 labelled questions | 21 of 21 open questions stayed open, 19 of 19 answered questions were settled |
@@ -74,6 +74,7 @@ On 30 December we went through a fresh copy of the project looking for ways to g
 | Whole loop: link, client answers, same test again, accept, brief, download | Browser |
 | Ownership, links that are closed, answered or expired, call limits | Unit, browser |
 | Accounts: guest work comes along, another device, two people on one computer, a session that ended elsewhere, recovery code, deletion, slowed guessing | Unit, browser |
+| Google sign-in with a pretend Google: new account, confirming a typed address, another address, an unverified address, cancelled, a forged way back | Unit, browser |
 | Every line of the check table on the start page is what the code really does | Unit |
 | Data returns from the database after the browser copy is deleted | Browser |
 | Simple, long, vague, contradictory and technical requests | Unit, real AI |
@@ -101,6 +102,7 @@ On 30 December we went through a fresh copy of the project looking for ways to g
 - Real freelancers and clients
 - The full browser suite and many users at once on the public deployment
 - Groq as the only provider
+- Sign-in with the real Google. The tests use a stand-in that checks the same things
 - Sending a real WhatsApp message. The tests stop at the wa.me address, and WhatsApp's own server was asked once with example data: it accepted both forms and kept the text
 - Hindi with people who use it every day. Our Hindi sentences were not checked by a professional translator
 - Real phones, Safari and Firefox

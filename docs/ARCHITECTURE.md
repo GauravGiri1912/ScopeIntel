@@ -128,12 +128,13 @@ Every call is kept in the project as a step: the model that answered, the ones t
 |---|---|
 | `projects` | The project as one JSON document, its owner and the time of the last change |
 | `shares` | One row for each client link: a hash of the token, exactly what the page shows, the status and the answers |
-| `users` | Accounts: name, email, a scrypt hash of the password and a hash of the recovery code |
+| `users` | Accounts: name, email, a scrypt hash of the password, a hash of the recovery code, and Google's number for the person once Google has confirmed the address |
 | `sessions` | One row for each signed-in device: a hash of its token, and when it ends |
 | `usage_limits` | Call counters that work across several servers |
 
 - **Ownership.** Every query names the owner. For a guest that is the hash of a random key in an `httpOnly` cookie. For a signed-in person it is the account.
 - **Accounts.** They are optional. Signing in moves the guest projects of this browser to the account. A session lasts 30 days, and a new password ends all others. No email is sent, so a lost password needs the recovery code, which works once. Signing out removes the copies kept in the browser.
+- **Google.** The authorization code flow with PKCE, a state and a nonce, and only the name and email are asked for. Google must say that the address is verified. If the address already has an account that nobody confirmed, Google's word wins: the projects stay, and the old password, recovery code and sessions end. The person is told. Someone who is signed in can confirm the same address and keeps the password.
 - **Client link.** 192 random bits, 30 days, one answer, one open link for each project. It carries either questions or one version to agree to, never both. The row holds a hash. The project document keeps the token, so that its owner can copy the link again.
 - **Two tabs.** An older copy never overwrites a newer one.
 - **History.** Replies, accepted changes with before and after, and every test run, agreed versions, late wishes and the user's own changes are part of the project document.
@@ -158,7 +159,7 @@ Every call is kept in the project as a step: the model that answered, the ones t
 | A judge that must quote, in place of five AI builders | It found far more of the open points in our own check. See TESTING.md |
 | One JSON document for each project | It is always read and saved as a whole. Links have their own table, because clients write to them |
 | Accounts are optional | First use takes no sign-up, and nothing is lost when a person signs up later |
-| A recovery code, not an email | No mail service, no key and no message the user did not ask for. The price is that a lost code cannot be replaced, and addresses are not verified |
+| A recovery code, not an email | No mail service, no key and no message the user did not ask for. The price is that a lost code cannot be replaced, and an address is confirmed only through Google |
 
 ## Folders
 

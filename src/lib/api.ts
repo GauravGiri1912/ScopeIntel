@@ -22,7 +22,7 @@ export function allow(key: string, limit: number, now = Date.now()): boolean {
   hits.set(key, recent);
   return true;
 }
-async function limited(req: Request, name: string, limit: number) {
+export async function limited(req: Request, name: string, limit: number) {
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0].trim() || "local";
   // The address is hashed, so no visitor address is stored.
   const key = `${name}:${hash(ip).slice(0, 24)}`;
@@ -30,6 +30,13 @@ async function limited(req: Request, name: string, limit: number) {
   const ok = db ? await underLimit(db, key, limit).catch(() => allow(key, limit)) : allow(key, limit);
   return ok ? null : fail("too_many", "That is a lot of requests in a short time. Please wait a few minutes.", 429);
 }
+
+/** This website as the visitor sees it. */
+export async function origin(req: Request) {
+  const h = await headers(), host = h.get("host") ?? new URL(req.url).host;
+  return `${(await secured()) ? "https" : "http"}://${host}`;
+}
+const secured = async () => (await headers()).get("x-forwarded-proto")?.split(",")[0] === "https" || !!process.env.VERCEL;
 
 const sameSite = (req: Request) => {
   const origin = req.headers.get("origin");
@@ -87,10 +94,10 @@ export function streamLines(name: string, run: (send: (line: object) => void) =>
 /* ---------- Who owns a project: the signed-in person, or else this browser. Both are random secrets in cookies that scripts cannot read. ---------- */
 
 const GUEST = "scopeintel_owner", SESSION = "scopeintel_session";
+export const TRIP = "scopeintel_google";
 const cookie = async (name: string) => { const v = (await cookies()).get(name)?.value; return v && /^[\w-]{20,64}$/.test(v) ? v : null; };
-async function setCookie(name: string, value: string, days: number) {
-  const secure = (await headers()).get("x-forwarded-proto")?.split(",")[0] === "https" || !!process.env.VERCEL;
-  (await cookies()).set(name, value, { httpOnly: true, sameSite: "lax", secure, path: "/", maxAge: 60 * 60 * 24 * days });
+export async function setCookie(name: string, value: string, days: number) {
+  (await cookies()).set(name, value, { httpOnly: true, sameSite: "lax", secure: await secured(), path: "/", maxAge: Math.round(60 * 60 * 24 * days) });
 }
 export async function whoIs(db: Db): Promise<Account | null> {
   const token = await cookie(SESSION);

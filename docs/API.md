@@ -21,6 +21,8 @@ All routes work only from the app's own website. There is no public API key. Lim
 | `POST /api/account/session` | Signs in | 40 |
 | `DELETE /api/account/session` | Signs out | 100 |
 | `POST /api/account/reset` | New password with the recovery code. Returns a new code | 20 |
+| `GET /api/account/google` | Sends the browser to Google, if both Google keys are set | 40 |
+| `GET /api/account/google/callback` | The way back from Google. Signs in, or confirms the address of the signed-in person | 40 |
 | `POST /api/client/:token` | Takes the client's answers, or their yes or no to a version, once | 30 |
 
 ## `POST /api/analyze`

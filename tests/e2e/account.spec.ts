@@ -28,7 +28,7 @@ async function signIn(page: Page, email: string, password = PASS) {
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
 }
-const signOut = async (page: Page) => { await page.getByLabel(/^Your account/).click(); await page.getByRole("button", { name: "Sign out" }).click(); await expect(page.getByRole("link", { name: "Sign in" }).first()).toBeVisible(); };
+const signOut = async (page: Page) => { await page.getByLabel(/^Your account/).click(); await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Sign out" }).click(); await expect(page.getByRole("link", { name: "Sign in" }).first()).toBeVisible(); };
 const wrong = (page: Page) => expect(page.getByRole("alert").filter({ hasText: "The email or the password is not right." })).toBeVisible();
 const project = (page: Page) => page.getByRole("link", { name: /Bakery Website/ });
 
@@ -143,4 +143,80 @@ test("cookies are out of reach for scripts, other websites are refused, and gues
   const codes: number[] = [];
   for (let i = 0; i < 11; i++) codes.push((await request.post("/api/account/session", { data: { email, password: `wrong ${i}` } })).status());
   expect(codes).toEqual([...Array(10).fill(401), 429]);
+});
+
+/* A pretend Google (pretend-google.mjs) answers here. Our own server, cookies and database are real. */
+async function google(page: Page, email: string, o: { button?: string; cancel?: boolean; unproved?: boolean } = {}) {
+  await page.getByRole("button", { name: o.button ?? "Continue with Google" }).click();
+  await page.getByLabel("Google email").fill(email);
+  if (o.unproved) await page.getByLabel("not verified").check();
+  await page.getByRole("button", { name: o.cancel ? "Cancel" : "Allow" }).click();
+}
+test("signing in with Google brings guest work along, returns to the same account, and it can be deleted", async ({ page, browser }) => {
+  const email = address(), id = await sample(page);
+  await page.goto("/signup");
+  await google(page, email);
+  await expect(page.getByText("Saved in your account, on every device.")).toBeVisible();
+  await expect(project(page)).toHaveCount(1);
+  const other = await (await browser.newContext()).newPage();
+  await other.goto(`/login?next=/p/${id}`);
+  await google(other, email);
+  await expect(other.getByTestId("verdict")).toBeVisible();
+  await page.goto("/account");
+  await expect(page.getByTestId("confirmed")).toContainText("Email confirmed by Google");
+  await expect(page.getByRole("heading", { name: "Change your password" })).toHaveCount(0);
+  await page.getByLabel("Your email, to be sure").fill("somebody@example.com");
+  await page.getByRole("button", { name: "Delete my account" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "not the email of this account" })).toBeVisible();
+  await page.getByLabel("Your email, to be sure").fill(email);
+  await page.getByRole("button", { name: "Delete my account" }).click();
+  await expect(page).toHaveURL(/\/$/);
+});
+test("a typed address is confirmed only by the Google account with the same address", async ({ page }) => {
+  const email = address();
+  await signUp(page, email);
+  await page.goto("/account");
+  const line = page.getByTestId("confirmed");
+  await expect(line).toContainText("Email not confirmed");
+  await google(page, address(), { button: "Confirm with Google" });
+  await expect(page.getByRole("alert").filter({ hasText: "another Google account" })).toBeVisible();
+  await expect(line).toContainText("Email not confirmed");
+  await google(page, email, { button: "Confirm with Google" });
+  await expect(line).toContainText("Email confirmed by Google");
+  // The person was signed in, so the password stays.
+  await signOut(page);
+  await page.goto("/login");
+  await signIn(page, email);
+  await expect(page.getByText("Saved in your account, on every device.")).toBeVisible();
+});
+test("the owner of an address takes it back from someone who only typed it", async ({ page, browser }) => {
+  const email = address();
+  await signUp(page, email);
+  const owner = await (await browser.newContext()).newPage();
+  await owner.goto("/login");
+  await google(owner, email);
+  await expect(owner.getByText("The old password and recovery code no longer work")).toBeVisible();
+  const again = await (await browser.newContext()).newPage();
+  await again.goto("/login");
+  await signIn(again, email);
+  await wrong(again);
+  expect((await page.request.get("/api/account").then((r) => r.json())).account).toBeNull();
+});
+test("Google says no, an address is unproved, or the way back is not ours: nobody is signed in", async ({ page }) => {
+  await page.goto("/login");
+  await google(page, address(), { cancel: true });
+  await expect(page.getByRole("alert").filter({ hasText: "Nothing was changed" })).toBeVisible();
+  await google(page, address(), { unproved: true });
+  await expect(page.getByRole("alert").filter({ hasText: "could not confirm" })).toBeVisible();
+  await page.goto("/api/account/google/callback?code=stolen&state=guessed-guessed-guessed");
+  await expect(page.getByRole("alert").filter({ hasText: "started in another browser" })).toBeVisible();
+  expect((await page.request.get("/api/account").then((r) => r.json())).account).toBeNull();
+});
+test("a slip in a well-known address is noticed before the account is made", async ({ page }) => {
+  await page.goto("/signup");
+  await page.getByLabel("Email").fill("asha@gmial.com");
+  await expect(page.getByText("Did you mean asha@gmail.com?")).toBeVisible();
+  await page.getByRole("button", { name: "Yes, use it" }).click();
+  await expect(page.getByLabel("Email")).toHaveValue("asha@gmail.com");
+  await expect(page.getByText("Did you mean")).toHaveCount(0);
 });

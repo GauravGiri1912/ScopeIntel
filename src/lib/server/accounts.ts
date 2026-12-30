@@ -2,15 +2,19 @@ import "server-only";
 /**
  * Accounts are optional. Without one, projects belong to a browser. With one, they belong to a person.
  * No email is ever sent, so a lost password is reset with a recovery code that is shown once.
+ * A typed address proves nothing. It counts as confirmed only after signing in with Google.
  * Passwords are stored as scrypt hashes, sessions and recovery codes only as hashes of long random secrets.
  */
 import { randomInt, randomUUID, scrypt, timingSafeEqual, randomBytes, type ScryptOptions } from "node:crypto";
 import { z } from "zod";
 import type { Db } from "./db";
+import type { GooglePerson } from "./google";
 import { hash, MAX_PROJECTS, secret } from "./projects";
 
 export const SESSION_DAYS = 30;
-export interface Account { id: string; name: string; email: string }
+export interface Account { id: string; name: string; email: string; confirmed: boolean; hasPassword: boolean }
+/** People who came with Google have an empty password, which no typed password can match. */
+const FIELDS = `u.id, u.name, u.email, u.google is not null as confirmed, u.password <> '' as "hasPassword"`;
 
 const COMMON = /^(?:password|passw0rd|qwerty|qwertyuiop|iloveyou|letmein|welcome|admin|abc|scopeintel|(?:0?1?2345678?9?0?))[\d!@#.]*$/i;
 const Email = z.string().trim().toLowerCase().max(200).pipe(z.email("Check the email address."));
@@ -40,24 +44,25 @@ export const ownerKey = (account: string) => `user:${account}`;
 export async function register(db: Db, x: z.infer<typeof RegisterSchema>): Promise<{ account: Account; recovery: string } | null> {
   const id = randomUUID(), recovery = newCode();
   const rows = await db.query("insert into users (id, email, name, password, recovery) values ($1, $2, $3, $4, $5) on conflict (email) do nothing returning id", [id, x.email, x.name, await seal(x.password), codeHash(recovery)]);
-  return rows.length ? { account: { id, name: x.name, email: x.email }, recovery } : null;
+  return rows.length ? { account: { id, name: x.name, email: x.email, confirmed: false, hasPassword: true }, recovery } : null;
 }
 export async function login(db: Db, x: z.infer<typeof LoginSchema>): Promise<Account | null> {
-  const [u] = await db.query<Account & { password: string }>("select id, name, email, password from users where email = $1", [x.email]);
-  const ok = await fits(x.password, u?.password ?? NOBODY);
-  return u && ok ? { id: u.id, name: u.name, email: u.email } : null;
+  const [u] = await db.query<Account & { password: string }>(`select ${FIELDS}, u.password from users u where u.email = $1`, [x.email]);
+  const ok = await fits(x.password, u?.password || NOBODY);
+  if (!u?.hasPassword || !ok) return null;
+  return { id: u.id, name: u.name, email: u.email, confirmed: u.confirmed, hasPassword: true };
 }
 /** The code works once. A new one is made, and every device is signed out. */
 export async function resetPassword(db: Db, x: z.infer<typeof ResetSchema>): Promise<{ account: Account; recovery: string } | null> {
   const recovery = newCode(), sealed = await seal(x.password);
-  const [u] = await db.query<Account>("update users set password = $3, recovery = $4 where email = $1 and recovery = $2 returning id, name, email", [x.email, codeHash(x.code), sealed, codeHash(recovery)]);
+  const [u] = await db.query<Account>(`update users u set password = $3, recovery = $4 where u.email = $1 and u.recovery = $2 returning ${FIELDS}`, [x.email, codeHash(x.code), sealed, codeHash(recovery)]);
   if (!u) return null;
   await db.query("delete from sessions where user_id = $1", [u.id]);
   return { account: u, recovery };
 }
 const knows = async (db: Db, id: string, password: string) => {
   const [u] = await db.query<{ password: string }>("select password from users where id = $1", [id]);
-  return !!u && fits(password, u.password);
+  return !!u?.password && fits(password, u.password);
 };
 /** Other devices are signed out. The caller then starts a new session for this one. */
 export async function changePassword(db: Db, id: string, x: z.infer<typeof ChangeSchema>): Promise<boolean> {
@@ -68,10 +73,39 @@ export async function changePassword(db: Db, id: string, x: z.infer<typeof Chang
 }
 /** Projects, client links, answers and sessions go with the account. */
 export async function deleteAccount(db: Db, id: string, password: string): Promise<boolean> {
-  if (!(await knows(db, id, password))) return false;
+  const [google] = await db.query<{ email: string }>("select email from users where id = $1 and password = ''", [id]);
+  // Somebody without a password types the address instead, so that nothing is deleted by accident.
+  if (google ? password.trim().toLowerCase() !== google.email : !(await knows(db, id, password))) return false;
   await db.query("delete from projects where owner = $1", [ownerKey(id)]);
   await db.query("delete from users where id = $1", [id]);
   return true;
+}
+
+type Google = { account: Account; replaced?: boolean } | { problem: "different" | "taken" };
+/** Google has confirmed that the address belongs to this person. `me` is whoever is signed in here already. */
+export async function withGoogle(db: Db, p: GooglePerson, me: Account | null): Promise<Google> {
+  const find = async (by: "google" | "email", value: string) => (await db.query<Account>(`select ${FIELDS} from users u where u.${by} = $1`, [value]))[0];
+  const known = await find("google", p.sub);
+  if (me) {
+    if (known) return known.id === me.id ? { account: known } : { problem: "taken" };
+    if (me.email !== p.email || me.confirmed) return { problem: "different" };
+    await db.query("update users set google = $2 where id = $1 and google is null", [me.id, p.sub]);
+    return { account: { ...me, confirmed: true } };
+  }
+  if (known) return { account: known };
+  const same = await find("email", p.email);
+  if (same?.confirmed) return { problem: "taken" };
+  if (same) {
+    // Whoever set this password never showed that the address is theirs. Google just did, so the old way in is closed.
+    await db.query("update users set google = $2, password = '', recovery = '' where id = $1", [same.id, p.sub]);
+    await db.query("delete from sessions where user_id = $1", [same.id]);
+    return { account: { ...same, confirmed: true, hasPassword: false }, replaced: true };
+  }
+  const id = randomUUID();
+  // Two clicks at once make one account.
+  await db.query("insert into users (id, email, name, password, recovery, google) values ($1, $2, $3, '', '', $4) on conflict do nothing", [id, p.email, p.name, p.sub]);
+  const made = await find("google", p.sub);
+  return made ? { account: made } : { problem: "taken" };
 }
 
 export async function startSession(db: Db, id: string): Promise<string> {
@@ -81,7 +115,7 @@ export async function startSession(db: Db, id: string): Promise<string> {
   return token;
 }
 export async function sessionAccount(db: Db, token: string): Promise<Account | null> {
-  const [u] = await db.query<Account>("select u.id, u.name, u.email from sessions s join users u on u.id = s.user_id where s.token_hash = $1 and s.expires_at > now()", [hash(token)]);
+  const [u] = await db.query<Account>(`select ${FIELDS} from sessions s join users u on u.id = s.user_id where s.token_hash = $1 and s.expires_at > now()`, [hash(token)]);
   return u ?? null;
 }
 export const endSession = (db: Db, token: string) => db.query("delete from sessions where token_hash = $1", [hash(token)]);
