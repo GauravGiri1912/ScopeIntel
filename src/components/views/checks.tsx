@@ -5,6 +5,7 @@ import { newId } from "@/lib/assemble";
 import { openAssumptions } from "@/lib/assumptions";
 import { DECISION, isBlocking } from "@/lib/decisions";
 import { sectionText } from "@/lib/output";
+import { refuseCheck } from "@/lib/review";
 import { checkQuestion, firstQuestions } from "@/lib/questions";
 import { testAgain } from "@/lib/rounds";
 import type { Brief, Check, DecisionState } from "@/lib/schema";
@@ -54,7 +55,7 @@ function OpenCard({ c }: { c: Check }) {
       <h3 className="mt-1 text-xl leading-snug font-bold">{c.scene}</h3><p className="text-lg">{c.question}</p>
       {c.note && <p className="mt-2 text-[0.9375rem] text-soft">{c.note}</p>}
       {c.risk && <p className="mt-2 text-[0.9375rem] text-soft"><b className="text-ink">If nobody asks:</b> {c.risk}</p>}
-      <div className="mt-auto space-y-2 pt-4"><Answer label={`Answer for: ${c.scene}`} placeholder="Already know the answer? Write it" value={c.answer} onChange={(answer) => answer && act("Answer saved", setCheck(c.id, { answer, status: "settled", by: "user", evidence: null, note: "" }))} />
+      <div className="mt-auto space-y-2 pt-4"><Answer label={`Answer for: ${c.scene}`} placeholder="Already know the answer? Write it" value={c.answer} onChange={(answer) => answer && act("Answer saved", setCheck(c.id, { answer, status: "settled", by: "user", evidence: null, note: "", seen: undefined, before: undefined }))} />
         {q && <Switch on={asked} label={`Ask the client: ${c.scene}`} onChange={(on) => change((x) => ({ ...x, questions: x.questions.map((y) => (y.id === q.id ? { ...y, ask: on ? "always" : "never" } : y)) }))}>Ask the client</Switch>}</div>
     </li>
   );
@@ -64,9 +65,9 @@ function SettledRow({ c }: { c: Check }) {
   const { act } = useProject();
   return (
     <li id={c.id} data-testid="situation" data-status="settled" className="flex gap-3 py-4"><StatusMark kind="confirmed" />
-      <div className="min-w-0 flex-1"><p><b>{c.scene}</b> <span className="text-soft">{c.question}</span></p><p className="mt-1 font-semibold">{c.answer}</p>
+      <div className="min-w-0 flex-1"><p><b>{c.scene}</b> <span className="text-soft">{c.question}</span></p><p className="mt-1 font-semibold">{c.answer}{c.seen === false && <a href="#client/round" className="tag ml-2 bg-marker underline">Review it</a>}</p>
         {c.evidence ? <Proof e={c.evidence} /> : <p className="text-sm text-muted">Answered by you, not by the client</p>}</div>
-      {c.kind !== "said" && <button type="button" className="btn-quiet shrink-0 self-start" aria-label={`Open again: ${c.scene}`} onClick={() => act("Opened again", setCheck(c.id, { status: "open", answer: "", evidence: null, by: "client", note: "You opened this again." }))}>Open again</button>}</li>
+      {c.kind !== "said" && <button type="button" className="btn-quiet shrink-0 self-start" aria-label={`Open again: ${c.scene}`} onClick={() => act("Opened again", (x) => refuseCheck(x, c.id, "You opened this again. Not taken as the answer: "))}>Open again</button>}</li>
   );
 }
 

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { linkStatus, type LinkStatus } from "@/lib/client-api";
 import { firstQuestions } from "@/lib/questions";
 import { readiness } from "@/lib/readiness";
+import { toReview } from "@/lib/review";
 import { linkRound } from "@/lib/rounds";
 import type { Brief, Evidence } from "@/lib/schema";
 import { updateProject, useProjects, useSaveState } from "@/lib/store";
@@ -65,7 +66,7 @@ function Editor({ b }: { b: Brief }) {
   useEffect(() => { document.title = `${b.title || "Project"} | ScopeIntel`; }, [b.title]);
 
   const ready = readiness(b);
-  const review = b.replies.at(-1)?.proposals.filter((p) => p.state === "open").length ?? 0;
+  const review = toReview(b).total;
   const counts: Record<View, number> = {
     overview: 0, scope: b.contradictions.filter((c) => !c.resolution.trim()).length + b.requirements.filter((r) => r.status === "unclear").length, checks: b.checks.filter((c) => c.status === "open").length,
     client: link.answered ? 1 : review || (b.share ? 0 : firstQuestions(b).length), brief: 0,

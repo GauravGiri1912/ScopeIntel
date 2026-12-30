@@ -2,7 +2,7 @@
 import { Check } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ApiError, sendAnswers } from "@/lib/client-api";
-import { AGREE } from "@/lib/reply";
+import { AGREE, DISAGREE } from "@/lib/reply";
 import type { Answers, ClientPage, ClientView } from "@/lib/server/projects";
 
 type Entry = { mode: "option" | "own" | "unsure"; text: string };
@@ -50,12 +50,18 @@ function Form({ token, page, onSent }: { token: string; page: ClientPage; onSent
   useEffect(() => { if (ready) try { localStorage.setItem(key, JSON.stringify({ answers, extra })); } catch { /* storage is full */ } }, [ready, answers, extra, key]);
 
   const set = (id: string, e: Entry) => { setAnswers((a) => ({ ...a, [id]: e })); setError(""); };
-  const total = page.questions.length;
-  const done = page.questions.filter((q) => filled(answers[q.id])).length;
+  const guesses = page.assumptions.length, total = page.questions.length + guesses;
+  // Saying no to a guess is an answer, also without a reason.
+  const isNo = (id: string) => answers[id]?.mode === "own" && page.assumptions.some((a) => a.id === id);
+  const done = [...page.questions, ...page.assumptions].filter(({ id }) => filled(answers[id]) || isNo(id)).length;
+  const asks = page.questions.length;
   const send = async (e: React.FormEvent) => {
     e.preventDefault();
+    // "Something else" with nothing written would be lost without a word.
+    const empty = page.questions.findIndex((q) => q.options.length > 0 && answers[q.id]?.mode === "own" && !answers[q.id].text.trim());
+    if (empty >= 0) return setError(`Question ${empty + 1}: you picked “Something else”. Please write your answer, or pick another one.`);
     const out: Answers = {
-      answers: [...page.questions, ...page.assumptions].flatMap(({ id }) => { const a = answers[id]; return filled(a) ? [{ id, text: a.mode === "unsure" ? "" : a.text.trim(), unsure: a.mode === "unsure" }] : []; }),
+      answers: [...page.questions, ...page.assumptions].flatMap(({ id }) => { const a = answers[id]; if (isNo(id) && !a.text.trim()) return [{ id, text: DISAGREE, unsure: false }]; return filled(a) ? [{ id, text: a.mode === "unsure" ? "" : a.text.trim(), unsure: a.mode === "unsure" }] : []; }),
       extra: extra.trim(),
     };
     if (!out.answers.length && !out.extra) return setError("Please answer at least one question first.");
@@ -66,8 +72,8 @@ function Form({ token, page, onSent }: { token: string; page: ClientPage; onSent
 
   return (
     <form onSubmit={send}>
-      <h1 className="text-4xl leading-[1.05] font-extrabold sm:text-5xl">{page.from ? `${page.from} has` : "You have"} {total === 1 ? "one quick question" : `${total} quick questions`}</h1>
-      <p className="mt-4 text-lg text-soft">About <b className="font-semibold text-ink">{page.title}</b>. Tap an answer or write your own. Skip anything you like, and “Not sure yet” is a fine answer.</p>
+      <h1 className="text-4xl leading-[1.05] font-extrabold sm:text-5xl">{page.from ? `${page.from} has` : "You have"} {asks === 1 ? "one quick question" : asks ? `${asks} quick questions` : "a few points to check"}</h1>
+      <p className="mt-4 text-lg text-soft">About <b className="font-semibold text-ink">{page.title}</b>. Tap an answer or write your own. Skip anything you like, and “Not sure yet” is a fine answer.{asks > 0 && guesses > 0 && ` At the end ${guesses === 1 ? "is one yes or no check" : `are ${guesses} yes or no checks`}.`}</p>
       <ol className="mt-8 space-y-4">{page.questions.map((q, i) => <Question key={q.id} n={i + 1} q={q} value={answers[q.id]} onChange={(e) => set(q.id, e)} disabled={!ready || busy} />)}</ol>
 
       {page.assumptions.length > 0 && <fieldset className="mt-10"><legend className="font-display text-2xl font-bold">Is this right?</legend><p className="mt-1 text-soft">This is how we would normally do it. Change anything that does not fit.</p>
@@ -75,7 +81,7 @@ function Form({ token, page, onSent }: { token: string; page: ClientPage; onSent
           const v = answers[a.id];
           return <li key={a.id} className="py-4"><p className="font-semibold">{a.text}</p>
             <div className="mt-2.5 flex flex-wrap gap-2"><Choice name={a.id} on={v?.mode === "option"} onPick={() => set(a.id, { mode: "option", text: AGREE })} disabled={!ready || busy} small>Yes, that is fine</Choice><Choice name={a.id} on={v?.mode === "own"} onPick={() => set(a.id, { mode: "own", text: "" })} disabled={!ready || busy} small>No, change it</Choice></div>
-            {v?.mode === "own" && <input autoFocus value={v.text} maxLength={500} onChange={(e) => set(a.id, { mode: "own", text: e.target.value })} aria-label={`What should it be instead of: ${a.text}`} placeholder="What should it be instead?" className="field mt-2.5" />}</li>;
+            {v?.mode === "own" && <input autoFocus value={v.text} maxLength={500} onChange={(e) => set(a.id, { mode: "own", text: e.target.value })} aria-label={`What should it be instead of: ${a.text}`} placeholder="What should it be instead? You can also leave this empty." className="field mt-2.5" />}</li>;
         })}</ul></fieldset>}
 
       <label htmlFor="extra" className="mt-10 block font-display text-2xl font-bold">Anything else, or anything that changed?</label>

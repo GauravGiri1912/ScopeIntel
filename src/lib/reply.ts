@@ -6,7 +6,7 @@ import { newId } from "./assemble";
 import { openAssumptions } from "./assumptions";
 import { facts, findConflicts } from "./conflicts";
 import { DECISION, VAGUE_MATTERS, type DecisionId } from "./decisions";
-import { categorise, offTopic, topicOf } from "./fit";
+import { bareYes, categorise, offTopic, putOff, topicOf } from "./fit";
 import { evidenceAt, runGate } from "./gate";
 import { findHedge, findVague, INSTRUCTION_LIKE, isNegative } from "./lexicon";
 import { messageOf } from "./output";
@@ -86,6 +86,8 @@ export function basicReading(b: Brief, reply: string, points: Points): Reading {
 /* ---------- Answers from the client's own page: code knows which question each one belongs to ---------- */
 
 export const AGREE = "Yes, that is fine";
+/** Sent when the client says no to a guess and gives no reason. */
+export const DISAGREE = "No, this needs to change";
 export const UNSURE = "Not sure yet";
 export interface ClientAnswer { id: string; text: string; unsure: boolean }
 
@@ -127,7 +129,7 @@ export function mergeExtra(reading: Reading, ai: ReplyReading, extra: string, ex
 export const directVerdicts = (reading: Reading, points: Points): Told[] =>
   reading.answers.flatMap((a) => {
     const p = points.open.find((x) => x.ref === a.ref);
-    return p?.target.kind === "check" && a.settles ? [{ id: p.target.id, settled: true, answer: a.quote, quote: a.quote, doubt: "", tapped: a.tapped }] : [];
+    return p?.target.kind === "check" && a.settles && (a.tapped || !putOff(a.quote)) ? [{ id: p.target.id, settled: true, answer: a.quote, quote: a.quote, doubt: "", tapped: a.tapped }] : [];
   });
 
 /** Words that only say yes. Anything more is the client's own answer, whatever the AI calls it. */
@@ -206,6 +208,12 @@ export function checkReply(b: Brief, text: string, reading: Reading, points: Poi
     const agrees = a.agrees && !!point.assumption && (refuses || onlyAgrees(words));
     let note = whyOpen(b, point.target, words, text, "answer");
     if (!note && refuses) note = "These words say no, so this is not agreement.";
+    if (!note && words === DISAGREE) note = "The client says no to your guess, and does not say what it should be.";
+    if (!note && !a.tapped && !agrees && !offered(b, point.target, words)) {
+      const id = point.target.kind === "decision" ? (point.target.id as DecisionId) : undefined;
+      // Without a guess to agree with, a bare yes to a question that offers a choice says nothing.
+      note = putOff(words, id) || (id && !point.assumption ? bareYes(words, b.questions.find((q) => q.related.id === id)?.text ?? DECISION[id].question) : "");
+    }
     if (!note && !a.settles) note = "The client mentions this without settling it.";
     // A tapped answer was one of ours. Anything else has to be about the question before it can settle it.
     const about = point.target.kind === "decision" ? (point.target.id as DecisionId) : point.target.kind === "ambiguity" ? topicOf(b.ambiguities.find((x) => x.id === point.target.id)?.phrase ?? "") : null;
@@ -385,7 +393,7 @@ export function applyProposal(before: Brief, p: Proposal): { brief: Brief; effec
     for (const d of b.decisions) if (d.status === "confirmed" && !isTarget(d.id) && rested(d.evidence, d.answer)) { d.status = "unclear"; d.note = doubt; askAgain(d.id); effects.push(`Key decision “${DECISION[d.id].label}” goes back to Unclear.`); }
     for (const d of b.deliverables) if (rested(d.evidence, `${d.text} ${d.evidence?.quote ?? ""}`)) { d.flag = doubt; effects.push(`Deliverable “${bare(d.text)}” needs a check.`); }
     for (const c of b.checks) if (c.status === "settled" && c.by === "client" && c.evidence?.msg !== p.evidence.msg && rested(c.evidence, `${c.answer} ${c.evidence?.quote ?? ""}`)) {
-      Object.assign(c, { status: "open", answer: "", evidence: null, note: `The client later wrote ${said}.` });
+      Object.assign(c, { status: "open", answer: "", evidence: null, seen: undefined, before: undefined, note: `The client later wrote ${said}.` });
       if (!b.questions.some((q) => q.related.id === c.id)) b.questions.push(checkQuestion(c, 0));
       effects.push(`Situation “${bare(c.scene)}” is open again.`);
     }

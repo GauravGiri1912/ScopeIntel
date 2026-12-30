@@ -4,6 +4,7 @@ import { Check, Lightbulb, X } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { readiness } from "@/lib/readiness";
+import { toReview } from "@/lib/review";
 import { recordedOn, sampleProject } from "@/lib/sample";
 import type { Brief } from "@/lib/schema";
 import { go, useProject, type View } from "./project";
@@ -11,7 +12,7 @@ import { go, useProject, type View } from "./project";
 /** Worked out from the project itself, so a step is only ticked when it has really happened. */
 export function stepsOf(b: Brief): { label: string; view: View; done: boolean }[] {
   const asked = !!b.share || b.replies.length > 0;
-  const reviewed = b.replies.length > 0 && !b.replies.some((r) => r.proposals.some((p) => p.state === "open"));
+  const reviewed = b.replies.length > 0 && !toReview(b).total;
   return [
     { label: "Test the message", view: "overview", done: true },
     { label: "Ask your client", view: "client", done: asked },

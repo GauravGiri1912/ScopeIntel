@@ -5,6 +5,7 @@ import { kindLabel } from "./situations";
 import { DECISION } from "./decisions";
 import { overlaps } from "./text";
 import { firstQuestions, isAnswered, openQuestions } from "./questions";
+import { isSeen, toReview } from "./review";
 import type { Brief, Evidence, Origin, Requirement } from "./schema";
 
 export const CATEGORY_LABEL: Record<Requirement["category"], string> = {
@@ -51,6 +52,7 @@ export function briefParts(b: Brief) {
     background: lines.filter((r) => limit(r) && !same(r) && !settled("budget", r, /\bbudget\b/i) && !settled("deadline", r, /\b(?:ready|launch\w*|deadline|live)\b/i)),
     excluded: lines.filter((r) => r.category === "exclusion"),
     decided,
+    behaves: b.checks.filter(isSeen),
   };
 }
 
@@ -75,7 +77,7 @@ export function sectionText(b: Brief, id: SectionId): string {
     }
     case "checks": {
       const group = (status: "settled" | "open", title: string) => {
-        const items = b.checks.filter((c) => c.status === status);
+        const items = b.checks.filter((c) => (status === "settled" ? isSeen(c) : c.status === "open"));
         if (items.length) lines.push(`### ${title}`, ...items.map((c) => `- ${c.scene} ${c.question}${status === "settled" ? `\n  Answer: ${c.answer}${c.by === "user" ? " [answer added by you]" : quote(c.evidence)}` : `\n  To be confirmed. If nobody asks: ${c.risk || "both sides may expect something different."}`} (${kindLabel(c.kind)})`), "");
       };
       group("settled", "Settled");
@@ -128,7 +130,10 @@ export function briefText(b: Brief): string {
   const ready = readiness(b);
   const head = `# ${b.title}\n\n${b.sample ? `Sample project. The AI results were recorded on ${b.sample.recorded}, and our team wrote the client’s words.\n\n` : ""}**${ready.title}.** ${ready.detail}\n\n${settled} of ${total} key decisions settled. “Confirmed” means the client wrote it. This brief is not a contract.`;
   const body = SECTION_IDS.map((id) => [TITLES[id], sectionText(b, id)] as const).filter(([, t]) => t).map(([t, x]) => `## ${t}\n\n${x}`);
-  return [head, ...body].join("\n\n") + "\n";
+  const { cards, checks } = toReview(b);
+  const waiting = [...cards.map((p) => p.evidence.quote), ...checks.map((c) => `${c.scene} ${c.evidence!.quote}`)];
+  const review = waiting.length ? ["## Not reviewed yet\n\nThe client wrote this, and it is not part of this brief until you accept it:\n\n" + waiting.map((w) => `- “${w.replace(/\s+/g, " ")}”`).join("\n")] : [];
+  return [head, ...review, ...body].join("\n\n") + "\n";
 }
 
 /** The lines that protect a price while points are open. Empty when nothing is open. */

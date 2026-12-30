@@ -2,7 +2,7 @@
 /** One round with the client: take in the answers, run the same situations again, and record both. */
 import { newId } from "./assemble";
 import { requestReply, requestVerdicts, type LinkStatus } from "./client-api";
-import { basicReading, checkReply, directVerdicts, linkReading, mergeExtra, replyPoints, replyRequest, type Reading } from "./reply";
+import { basicReading, checkReply, DISAGREE, directVerdicts, linkReading, mergeExtra, replyPoints, replyRequest, type Reading } from "./reply";
 import type { Brief, CheckRequest, Reply } from "./schema";
 import { applyRun, judgedOver, type Told } from "./situations";
 
@@ -24,9 +24,14 @@ async function rerun(b: Brief, reply: Reply, direct: Told[], signal?: AbortSigna
     return { verdicts: direct, judged: false };
   }
 }
-const finish = (reply: Reply, verdicts: Told[]) => (b: Brief): Brief =>
+/** A guess the client said no to is not said again. This only takes something out of the brief, so it needs no review. */
+const withoutRefused = (b: Brief, reply: Reply) => {
+  const no = new Set(reply.proposals.filter((p) => p.evidence.quote === DISAGREE).flatMap((p) => p.targets.map((t) => t.id)));
+  return b.assumptions.map((a) => (no.has(a.decision) ? { ...a, include: false } : a));
+};
+export const finish = (reply: Reply, verdicts: Told[]) => (b: Brief): Brief =>
   b.replies.some((r) => r.id === reply.id || (reply.share && r.share === reply.share)) ? b
-    : applyRun({ ...b, replies: [...b.replies, reply], share: b.share?.id === reply.share ? null : b.share }, verdicts, reply.id, newId("run"));
+    : applyRun({ ...b, assumptions: withoutRefused(b, reply), replies: [...b.replies, reply], share: b.share?.id === reply.share ? null : b.share }, verdicts, reply.id, newId("run"));
 
 /** A reply pasted from email or chat. Throws when the AI cannot read it, unless `basic` is set. */
 export async function pastedRound(b: Brief, text: string, basic: boolean, signal: AbortSignal): Promise<Round> {

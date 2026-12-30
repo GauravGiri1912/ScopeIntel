@@ -4,9 +4,10 @@ import { openAssumptions } from "@/lib/assumptions";
 import { DECISION } from "@/lib/decisions";
 import { briefParts, briefText, offerConditions } from "@/lib/output";
 import { openQuestions } from "@/lib/questions";
-import { readiness } from "@/lib/readiness";
+import { openPoints, readiness } from "@/lib/readiness";
+import { toReview } from "@/lib/review";
 import { recordedOn } from "@/lib/sample";
-import type { Brief, Evidence } from "@/lib/schema";
+import type { Brief, Requirement } from "@/lib/schema";
 import { replyLabel, useProject } from "../project";
 import { CopyButton, Section } from "../ui";
 import { ViewTitle } from "./parts";
@@ -21,12 +22,12 @@ function download(b: Brief) {
 /** The document people keep. Every line is taken from checked data, so no AI writes here. */
 export function BriefView() {
   const { b } = useProject();
-  const { included, background, excluded: notWanted, decided } = briefParts(b);
-  const agreed = b.checks.filter((c) => c.status === "settled");
+  const { included, background, excluded: notWanted, decided, behaves: agreed } = briefParts(b);
+  const waiting = toReview(b);
   const changed = b.history.filter((h) => h.kind !== "answer");
   const assumed = openAssumptions(b), questions = openQuestions(b);
   // The client may read this too, so it says what is open and not how we price it.
-  const left = assumed.length + questions.length;
+  const left = openPoints(b);
   const handover = b.deliverables.filter((d) => d.basis !== "suggested" && d.text.trim());
   const offered = b.deliverables.filter((d) => d.basis === "suggested" && d.text.trim());
   const vague = b.ambiguities.filter((a) => a.answer.trim());
@@ -38,16 +39,18 @@ export function BriefView() {
       <article data-testid="paper" className="paper card mx-auto max-w-3xl space-y-9 px-5 py-8 shadow-(--shadow-lift) sm:px-12 sm:py-12">
         <header><p className="text-[0.9375rem] text-soft">Project brief, {day(b.updatedAt)}{b.from.trim() && `, prepared by ${b.from.trim()}`}</p>{b.sample && <p className="mt-1.5 font-semibold">Sample project. The AI results were recorded on {recordedOn(b)}, and our team wrote the client’s words.</p>}<h2 className="mt-1.5 text-3xl font-extrabold sm:text-4xl">{b.title || "Untitled project"}</h2>
           <p className="mt-4 border-l-4 border-ink pl-4"><b>{left ? `${left} ${left === 1 ? "point is" : "points are"} still to be confirmed.` : "Every point is settled."}</b>{b.replies.length > 0 && ` Includes ${b.replies.length} ${b.replies.length === 1 ? "reply" : "replies"} from the client.`}</p>
+          {waiting.total > 0 && <div data-testid="unreviewed" className="mt-4 rounded-xl bg-stop-soft px-4 py-3"><p className="font-semibold">Not reviewed yet: {waiting.total} {waiting.total === 1 ? "point" : "points"} from the client {waiting.total === 1 ? "is" : "are"} not in this brief.</p>
+            <ul className="mt-1 list-disc pl-5 text-[0.9375rem]">{waiting.cards.filter((p) => p.kind !== "answer").map((p) => <li key={p.id}>“{p.evidence.quote}”</li>)}</ul><a href="#client/round" className="no-print mt-1 inline-block font-semibold underline underline-offset-2">Review the answers</a></div>}
           <p className="mt-3 text-sm text-soft">“Included” and “decided” mean the client wrote it, unless marked “added by us”. This brief is a working document, not a contract.</p></header>
 
-        <Part title="What is included">{included.length ? <ul className="space-y-2.5">{included.map((r) => <Item key={r.id} e={r.evidence} mine={r.origin !== "client"}>{r.text}</Item>)}</ul> : <p>The client has not confirmed any feature yet.</p>}</Part>
-        {background.length > 0 && <Part title="Limits and facts"><ul className="space-y-2.5">{background.map((r) => <Item key={r.id} e={r.evidence} mine={r.origin !== "client"}>{r.text}</Item>)}</ul></Part>}
+        <Part title="What is included">{included.length ? <ul className="space-y-2.5">{included.map((r) => <Item key={r.id} r={r}>{r.text}</Item>)}</ul> : <p>The client has not confirmed any feature yet.</p>}</Part>
+        {background.length > 0 && <Part title="Limits and facts"><ul className="space-y-2.5">{background.map((r) => <Item key={r.id} r={r}>{r.text}</Item>)}</ul></Part>}
         {agreed.length > 0 && <Part title="How it behaves"><dl className="divide-y divide-line">{agreed.map((c) => <div key={c.id} className="grid gap-x-5 py-2.5 sm:grid-cols-[1fr_auto_1fr]"><dt>{c.scene} <span className="text-soft">{c.question}</span></dt><ArrowRight size={17} className="mt-1 hidden text-muted sm:block" aria-hidden="true" /><dd className="font-semibold">{c.answer === c.evidence?.quote ? `“${c.answer}”` : c.answer}{c.by === "user" && <Mine />}</dd></div>)}</dl></Part>}
         {(decided.length > 0 || vague.length > 0) && <Part title="What is decided"><dl className="divide-y divide-line">{decided.map((d) => <div key={d.id} className="grid gap-x-5 py-2.5 sm:grid-cols-[11rem_1fr]"><dt className="text-soft">{DECISION[d.id].label}</dt><dd className="font-semibold first-letter:uppercase">{d.answer}{d.origin !== "client" && <Mine />}</dd></div>)}
           {vague.map((a) => <div key={a.id} className="grid gap-x-5 py-2.5 sm:grid-cols-[11rem_1fr]"><dt className="text-soft">“{a.phrase}” means</dt><dd className="font-semibold">{a.answer}{!a.answeredBy && <Mine />}</dd></div>)}</dl></Part>}
         {handover.length > 0 && <Part title="What is handed over"><ul className="list-disc space-y-1.5 pl-5">{handover.map((d) => <li key={d.id}>{d.text}{d.done && " (done)"}{d.flag && <span className="text-soft"> To be rechecked: {d.flag}</span>}</li>)}</ul></Part>}
         {notWanted.length > 0 && <Part title="What is not included"><ul className="list-disc space-y-1.5 pl-5">{notWanted.map((r) => <li key={r.id}>{r.text}</li>)}</ul></Part>}
-        {offered.length > 0 && <Part title="Work the client did not mention"><p>Agree whether this is part of the price:</p><ul className="mt-2 list-disc space-y-1.5 pl-5">{offered.map((d) => <li key={d.id}>{d.text}</li>)}</ul></Part>}
+        {offered.length > 0 && <Part title="Work the client did not mention"><p>Agree whether this is part of the price:</p><ul className="mt-2 list-disc space-y-1.5 pl-5">{offered.map((d) => <li key={d.id}>{d.text}{d.flag && <span className="text-soft"> To be rechecked: {d.flag}</span>}</li>)}</ul></Part>}
         {(assumed.length > 0 || questions.length > 0) && <Part title="Still to be confirmed">
           {assumed.length > 0 && <><p>Until the client says otherwise, this brief assumes:</p><ul className="mt-2 list-disc space-y-1.5 pl-5">{assumed.map((a) => <li key={a.decision}>{a.text}</li>)}</ul></>}
           {questions.length > 0 && <><p className={assumed.length ? "mt-4" : ""}>These points are open and can change the price or the date:</p><ul className="mt-2 list-disc space-y-1.5 pl-5">{questions.map((q) => <li key={q.id}>{q.text}</li>)}</ul></>}</Part>}
@@ -71,4 +74,5 @@ function Offer() {
 }
 const Part = ({ title, children }: { title: string; children: React.ReactNode }) => <section><h3 className="mb-3 border-b-2 border-ink pb-1.5 text-xl font-bold">{title}</h3>{children}</section>;
 const Mine = () => <span className="ml-1.5 text-sm font-normal text-soft">(added by us)</span>;
-const Item = ({ e, mine, children }: { e: Evidence | null; mine: boolean; children: React.ReactNode }) => <li><span className="font-semibold">{children}</span>{mine && <Mine />}{e && <span className="block text-[0.9375rem]"><span className="said">{e.quote}</span></span>}</li>;
+/** A line the user reworded keeps the client's words beside it, but they no longer count as its proof. */
+const Item = ({ r, children }: { r: Requirement; children: React.ReactNode }) => <li><span className="font-semibold">{children}</span>{r.origin === "user" && <Mine />}{r.origin === "edited" && <span className="ml-1.5 text-sm font-normal text-soft">(wording changed by us)</span>}{r.evidence && <span className="block text-[0.9375rem]">{r.origin === "edited" ? <span className="text-soft">The client wrote: “{r.evidence.quote}”</span> : <span className="said">{r.evidence.quote}</span>}</span>}</li>;

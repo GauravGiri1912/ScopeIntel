@@ -3,7 +3,8 @@ import { ArrowRight, CopyPlus, Plus, Search } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { linkStatus } from "@/lib/client-api";
-import { readiness } from "@/lib/readiness";
+import { openPoints, readiness } from "@/lib/readiness";
+import { toReview } from "@/lib/review";
 import type { Brief } from "@/lib/schema";
 import { addProject, copyOf, findProjects, removeProject, useProjects, useSaveState } from "@/lib/store";
 import { Header } from "./landing";
@@ -46,13 +47,13 @@ function Row({ b, answered }: { b: Brief; answered: boolean }) {
   const [asking, setAsking] = useState(false);
   const r = readiness(b);
   const settled = b.checks.filter((c) => c.status === "settled").length;
-  const review = b.replies.at(-1)?.proposals.filter((p) => p.state === "open").length ?? 0;
+  const review = toReview(b).total;
   return (
     <li className="card relative flex items-center gap-4 py-4 pr-3 pl-4 transition-shadow focus-within:shadow-(--shadow-lift) hover:shadow-(--shadow-lift) sm:pl-6">
       <span className={`size-3 shrink-0 rounded-full ${LEVEL[r.level]}`} aria-hidden="true" />
       <div className="grid min-w-0 flex-1 gap-x-6 gap-y-1 md:grid-cols-[1.4fr_1fr_1fr] md:items-center">
         <div className="min-w-0"><Link href={`/p/${b.id}`} className="block truncate rounded font-display text-lg font-bold after:absolute after:inset-0">{b.title || "Untitled project"}</Link><p className="text-sm text-muted">{b.sample && <b className="font-semibold text-soft">Sample, recorded. </b>}Edited {day(b.updatedAt)}</p></div>
-        <p><span className="font-semibold">{r.title}</span><span className="block text-sm text-muted">{r.blockers.length ? `${r.blockers.length} blocking` : `${r.risks.length} open`}, {settled} of {b.checks.length} situations settled</span></p>
+        <p><span className="font-semibold">{r.title}</span><span className="block text-sm text-muted">{r.blockers.length ? `${r.blockers.length} blocking` : `${openPoints(b)} open`}, {settled} of {b.checks.length} situations settled</span></p>
         <p>{answered ? <span className="tag bg-marker">Your client answered</span> : b.share ? <span className="tag bg-ask-soft text-ask">Waiting for your client</span> : review ? <span className="tag bg-marker">{review} to review</span> : <span className="text-sm text-muted">{b.replies.length ? `${b.replies.length} ${b.replies.length === 1 ? "round" : "rounds"} with the client` : "Not sent yet"}</span>}</p>
       </div>
       <div className="relative flex items-center"><button type="button" aria-label={`Duplicate project ${b.title}`} title="Duplicate" onClick={() => addProject(copyOf(b))} className="grid size-9 shrink-0 place-items-center rounded-lg text-muted hover:bg-canvas hover:text-ink"><CopyPlus size={17} aria-hidden="true" /></button><RemoveButton what={`project ${b.title}`} onClick={() => setAsking(true)} />{asking && <Confirm title={`Delete “${b.title || "Untitled project"}”?`} text="Its client link stops working too. This cannot be undone." yes="Delete the project" onYes={() => removeProject(b.id)} onClose={() => setAsking(false)} />}<ArrowRight size={18} className="text-muted" aria-hidden="true" /></div>

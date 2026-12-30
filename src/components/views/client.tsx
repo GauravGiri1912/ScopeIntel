@@ -9,6 +9,7 @@ import { DECISION } from "@/lib/decisions";
 import { linkText, messageOf, PRIORITY_LABEL } from "@/lib/output";
 import { firstQuestions, MAX_PICKED, openQuestions } from "@/lib/questions";
 import { applyProposal, canSave, targetLabel } from "@/lib/reply";
+import { acceptCheck, refuseCheck, toReview } from "@/lib/review";
 import { pastedRound } from "@/lib/rounds";
 import type { Brief, Check as Situation, Proposal, Question } from "@/lib/schema";
 import { runDiff } from "@/lib/situations";
@@ -20,7 +21,7 @@ import { OriginTag, Proof, ViewTitle } from "./parts";
 
 export function ClientView() {
   const { b } = useProject();
-  const reviewing = b.replies.at(-1)?.proposals.some((p) => p.state === "open");
+  const reviewing = toReview(b).total > 0;
   return (
     <>
       <ViewTitle title="Client" intro="ScopeIntel never contacts your client. You choose what to ask, and you send it yourself." />
@@ -194,8 +195,10 @@ function Round() {
   if (!last) return null;
   const at = b.runs.findIndex((r) => r.trigger === last.id);
   const diff = at > 0 ? runDiff(b, at) : null;
-  const cards = last.proposals.filter((p) => p.state === "open"), done = last.proposals.filter((p) => p.state !== "open");
-  const clear = cards.filter((p) => p.firm && p.kind === "answer");
+  // Cards of an earlier reply stay here too until they are reviewed.
+  const { cards, checks, total } = toReview(b);
+  const done = last.proposals.filter((p) => p.state !== "open");
+  const clear = cards.filter((p) => p.firm && p.kind === "answer"), easy = clear.length + checks.length;
   // What needs thought comes first: changes, then new requests, then half answers.
   const rank = (p: Proposal) => (p.kind === "change" ? 0 : p.kind === "new" ? 1 : 2);
   const think = cards.filter((p) => !clear.includes(p)).sort((x, y) => rank(x) - rank(y));
@@ -203,15 +206,15 @@ function Round() {
   return (
     <section id="round" aria-labelledby="round-title" data-testid="round" className="card overflow-hidden">
       <div className="bg-good-soft px-4 py-5 sm:px-6"><h2 id="round-title" className="text-2xl font-extrabold">{replyLabel(b, last.id)}{diff && b.runs[at].results.length > 0 && `: ${settled} of ${b.runs[at].results.length} situations settled`}</h2>
-        {diff && (diff.settled.length + diff.reopened.length + diff.changed.length > 0 ? <div className="mt-3 grid gap-x-8 gap-y-3 md:grid-cols-2"><Moved title="Settled now" kind="confirmed" list={diff.settled} /><Moved title="Open again" kind="unclear" list={diff.reopened} /><Moved title="Different answer now" kind="confirmed" list={diff.changed} /></div> : <p className="mt-1 text-soft">No situation changed.</p>)}</div>
+        {diff && (diff.settled.length + diff.reopened.length + diff.changed.length > 0 ? <div className="mt-3 grid gap-x-8 gap-y-3 md:grid-cols-2"><Moved title="Answered now" kind="confirmed" list={diff.settled} /><Moved title="Open again" kind="unclear" list={diff.reopened} /><Moved title="Different answer now" kind="confirmed" list={diff.changed} /></div> : <p className="mt-1 text-soft">No situation changed.</p>)}</div>
       <div className="px-4 py-4 sm:px-6">
-        <div className="flex flex-wrap items-center justify-between gap-3"><h3 className="text-lg font-bold">{cards.length ? `${cards.length} ${cards.length === 1 ? "point" : "points"} for you to review` : last.proposals.length ? "Everything is reviewed" : "Nothing could be matched to a point"}{last.engine === "basic" && !last.share && <span className="tag ml-2 bg-ask-soft">No AI used</span>}</h3></div>
-        {!last.proposals.length && <p className="mt-1 text-soft">Paste the reply again with a little more of its text, or write the answers in yourself.</p>}
+        <div className="flex flex-wrap items-center justify-between gap-3"><h3 className="text-lg font-bold">{total ? `${total} ${total === 1 ? "point" : "points"} for you to review` : last.proposals.length || b.checks.some((c) => c.evidence?.msg === last.id) ? "Everything is reviewed" : "Nothing could be matched to a point"}{last.engine === "basic" && !last.share && <span className="tag ml-2 bg-ask-soft">No AI used</span>}</h3></div>
+        {!last.proposals.length && !b.checks.some((c) => c.evidence?.msg === last.id) && <p className="mt-1 text-soft">Paste the reply again with a little more of its text, or write the answers in yourself.</p>}
         {think.length > 0 && <ul className="divide-y divide-line">{think.map((p) => <Card key={p.id} p={p} />)}</ul>}
-        {clear.length > 0 && <div className="mt-2 mb-3 rounded-xl bg-canvas px-4 py-3"><div className="flex flex-wrap items-center justify-between gap-3"><h4 className="font-semibold">{clear.length === 1 ? "1 clear answer" : `${clear.length} clear answers`}</h4>
-          {clear.length > 1 && <button type="button" className="btn-main" onClick={() => act(`Accepted ${clear.length} answers`, (x) => clear.reduce((y, p) => accept(p.id)(y), x))}><Check size={18} aria-hidden="true" />Accept all {clear.length} clear answers</button>}</div>
-          <ul className="mt-1 divide-y divide-line">{clear.map((p) => <Card key={p.id} p={p} small />)}</ul></div>}
-        {done.length > 0 && <details open={!cards.length && done.length < 4}><summary className="min-h-11 content-center font-semibold">{done.length} reviewed</summary><ul className="divide-y divide-line">{done.map((p) => <li key={p.id} data-testid="proposal" data-state={p.state} className="flex items-baseline justify-between gap-4 py-2 text-soft"><span className="min-w-0 break-words"><b>{p.state === "accepted" ? "Accepted" : "Skipped"}:</b> {p.evidence.quote}</span>{p.state === "skipped" && <button type="button" className="btn-quiet shrink-0" onClick={() => act("Card reopened", mark(p.id, "open"))}>Look again</button>}</li>)}</ul></details>}
+        {easy > 0 && <div className="mt-2 mb-3 rounded-xl bg-canvas px-4 py-3"><div className="flex flex-wrap items-center justify-between gap-3"><h4 className="font-semibold">{easy === 1 ? "1 clear answer" : `${easy} clear answers`}</h4>
+          {easy > 1 && <button type="button" className="btn-main" onClick={() => act(`Accepted ${easy} answers`, (x) => checks.reduce((y, c) => acceptCheck(y, c.id), clear.reduce((y, p) => accept(p.id)(y), x)))}><Check size={18} aria-hidden="true" />Accept all {easy} clear answers</button>}</div>
+          <ul className="mt-1 divide-y divide-line">{clear.map((p) => <Card key={p.id} p={p} small />)}{checks.map((c) => <CheckRow key={c.id} c={c} />)}</ul></div>}
+        {done.length > 0 && <details open={!total && done.length < 4}><summary className="min-h-11 content-center font-semibold">{done.length} reviewed</summary><ul className="divide-y divide-line">{done.map((p) => <li key={p.id} data-testid="proposal" data-state={p.state} className="flex items-baseline justify-between gap-4 py-2 text-soft"><span className="min-w-0 break-words"><b>{p.state === "accepted" ? "Accepted" : "Skipped"}:</b> {p.evidence.quote}</span>{p.state === "skipped" && <button type="button" className="btn-quiet shrink-0" onClick={() => act("Card reopened", mark(p.id, "open"))}>Look again</button>}</li>)}</ul></details>}
         {last.unused.length > 0 && <details><summary className="min-h-11 content-center font-semibold">{last.unused.length === 1 ? "1 sentence was" : `${last.unused.length} sentences were`} not matched to anything</summary><ul className="space-y-1.5 rounded-xl bg-canvas px-4 py-3">{last.unused.map((u) => <li key={u.start}><Proof e={u} /></li>)}</ul></details>}
         {last.caught.length > 0 && <details><summary className="min-h-11 content-center font-semibold">Our code did not use {last.caught.length} of the AI’s points</summary><ul className="list-disc space-y-1 rounded-xl bg-canvas py-3 pr-4 pl-8 text-[0.9375rem]">{last.caught.map((c) => <li key={c}>{c}</li>)}</ul></details>}
       </div>
@@ -220,6 +223,15 @@ function Round() {
 }
 const Moved = ({ title, kind, list }: { title: string; kind: "confirmed" | "unclear"; list: Situation[] }) => (list.length === 0 ? null
   : <div><h3 className="font-sans font-semibold tracking-normal">{title}</h3><ul className="mt-1.5 space-y-2">{list.map((c) => <li key={c.id} className="flex gap-2.5"><StatusMark kind={kind} size={22} pop /><a href={`#checks/${c.id}`} className="min-w-0 hover:underline">{c.scene} <b className="font-semibold">{c.status === "settled" ? c.answer : c.note}</b></a></li>)}</ul></div>);
+
+/** A situation the client's words settled. It joins the brief only when the user agrees that they do. */
+function CheckRow({ c }: { c: Situation }) {
+  const { act } = useProject();
+  return (
+    <li data-testid="answered-situation" className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5 sm:flex-nowrap"><div className="min-w-0 flex-1 basis-full sm:basis-0"><p className="text-[0.9375rem] text-soft">{c.scene} {c.question}</p>{c.answer !== c.evidence?.quote && <p>{c.answer}</p>}{c.evidence && <Proof e={c.evidence} />}{c.before && <p className="text-[0.9375rem] text-soft">Before: <del>{c.before}</del></p>}</div>
+      <div className="flex shrink-0 gap-1 max-sm:-ml-2"><button type="button" className="btn-quiet min-h-11 px-3" aria-label={`Ask again: ${c.scene}`} onClick={() => act("It will be asked again", (x) => refuseCheck(x, c.id))}>Ask again</button><button type="button" className="btn-quiet min-h-11 px-3 text-ink" aria-label={`Accept the answer: ${c.scene}`} onClick={() => act("Accepted", (x) => acceptCheck(x, c.id))}>Accept</button></div></li>
+  );
+}
 
 const TITLE = { new: "New request. You did not ask about this", change: "Changes something already settled", agree: "Agrees with your guess", answer: "Answers", maybe: "Mentions it, but does not settle it" };
 function Card({ p, small }: { p: Proposal; small?: boolean }) {

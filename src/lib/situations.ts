@@ -3,6 +3,7 @@
  * The seven kinds are fixed here. The AI only fits them to a project, and a situation passes
  * only when the client's own words settle it. The same situations run again after every reply.
  */
+import { putOff } from "./fit";
 import { findHedge, INSTRUCTION_LIKE } from "./lexicon";
 import type { Brief, Check, Evidence, Verdict } from "./schema";
 import { clauseAt, locate, sentenceAt, slice } from "./text";
@@ -47,7 +48,7 @@ const doubtIn = (b: Pick<Brief, "source" | "replies">, e: Evidence): string => {
   const sentence = slice(text, sentenceAt(text, e));
   if (INSTRUCTION_LIKE.test(sentence)) return "This sentence looks like an instruction to the tool, not an answer.";
   const hedge = findHedge(slice(text, clauseAt(text, e)), sentence);
-  return !hedge ? "" : hedge === "?" ? "The client asked this as a question." : `“${hedge}” makes this uncertain.`;
+  return !hedge ? putOff(e.quote) : hedge === "?" ? "The client asked this as a question." : `“${hedge}” makes this uncertain.`;
 };
 
 /**
@@ -58,16 +59,20 @@ const doubtIn = (b: Pick<Brief, "source" | "replies">, e: Evidence): string => {
 export type Told = Verdict & { /** The client picked one of our short answers, so no word in it can make it doubtful. */ tapped?: boolean };
 export function decide(b: Pick<Brief, "source" | "replies">, c: Check, v: Told | undefined): Check {
   if (!v) return c;
-  const e = v.settled && v.answer.trim() ? find(b, v.quote) : null;
+  const found = v.settled && v.answer.trim() ? find(b, v.quote) : null;
+  const e = found && c.refused?.includes(found.quote) ? null : found;
   const doubt = e && !v.tapped ? doubtIn(b, e) : "";
   if (e && !doubt) {
-    // The judge may point back at an older quote. Newer proof is never replaced by older proof.
-    if (c.status === "settled" && c.evidence && age(b, c.evidence) > age(b, e)) return c;
-    return { ...c, status: "settled", answer: v.answer.replace(/\s+/g, " ").trim(), evidence: e, note: "", by: "client" };
+    // Only newer proof replaces proof. Older words, or the same words in another wording, are no new answer.
+    if (c.status === "settled" && c.evidence && age(b, c.evidence) >= age(b, e)) return c;
+    // What the user wrote by hand gives way only to the client's latest message.
+    if (c.status === "settled" && c.by === "user" && (!e.msg || age(b, e) < b.replies.length - 1)) return c;
+    const before = c.status !== "settled" ? undefined : c.seen === false ? c.before : c.answer;
+    return { ...c, status: "settled", answer: v.answer.replace(/\s+/g, " ").trim(), evidence: e, note: "", by: "client", ...(e.msg ? { seen: false, before } : {}) };
   }
   if (c.status === "settled") {
     const later = v.doubt.trim() ? find(b, v.doubt) : null;
-    if (later && c.by === "client" && age(b, later) > age(b, c.evidence)) return { ...c, status: "open", answer: "", evidence: null, note: `The client later wrote “${later.quote}”.` };
+    if (later && c.by === "client" && age(b, later) > age(b, c.evidence)) return { ...c, status: "open", answer: "", evidence: null, seen: undefined, before: undefined, note: `The client later wrote “${later.quote}”.` };
     return c;
   }
   return { ...c, note: doubt || c.note };

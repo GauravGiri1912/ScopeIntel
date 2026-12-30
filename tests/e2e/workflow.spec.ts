@@ -51,6 +51,8 @@ test("the whole loop: test, ask by link, client answers, test again, accept, bri
   await expect(change.getByTestId("effects")).toContainText("needs a check");
   await tab(page, "Brief");
   await expect(page.getByTestId("paper"), "nothing enters the brief before it is accepted").not.toContainText("baking classes page");
+  await expect(page.getByTestId("paper"), "an answered situation waits too").not.toContainText("“Full refund allowed”");
+  await expect(page.getByTestId("unreviewed")).toContainText("20 March");
   await tab(page, "Client");
   await page.getByRole("button", { name: /Accept all/ }).click();
   await change.getByRole("button", { name: "Accept", exact: true }).click();
@@ -81,6 +83,31 @@ test("an answer about something else does not settle the question", async ({ pag
   await expect(card).toContainText("This does not say how people pay");
   await expect(page.getByRole("button", { name: /Accept all/ })).toHaveCount(0);
   await expect(card.getByRole("button", { name: "This does settle it" })).toBeVisible();
+});
+
+test("a no without a reason is heard, an empty own answer is pointed out, and unread changes hold the brief", async ({ page, browser }) => {
+  await page.route("**/api/check", (r) => r.fulfill({ status: 503, contentType: "application/json", body: '{"error":{"code":"unavailable","message":"busy"}}' }));
+  await open(page);
+  const link = await makeLink(page);
+  const client = await stranger(browser);
+  await client.goto(link);
+  await expect(client.getByText(/yes or no checks/)).toBeVisible();
+  const first = client.locator("form ol > li fieldset").filter({ has: client.getByRole("radio", { name: "Something else" }) }).first();
+  await first.getByRole("radio", { name: "Something else" }).check();
+  await client.getByRole("button", { name: "Send answers" }).click();
+  await expect(client.getByRole("alert").filter({ hasText: "Something else" })).toBeVisible();
+  await first.getByRole("textbox").fill("Let me ask my partner");
+  const guess = client.locator("fieldset li").filter({ hasText: "Two rounds of changes" });
+  await guess.getByRole("radio", { name: "No, change it" }).check();
+  await client.getByRole("button", { name: "Send answers" }).click();
+  await expect(client.locator("dl")).toContainText("No, this needs to change");
+  await page.getByRole("button", { name: "Read the answers and test again" }).first().click();
+  await expect(page.getByTestId("proposal").filter({ hasText: "says no to your guess" })).toBeVisible();
+  await expect(page.getByText("The client puts this off").or(page.getByTestId("answered-situation")).first()).toBeVisible();
+  await expect(page.getByTestId("answered-situation"), "putting it off settles nothing").toHaveCount(0);
+  await tab(page, "Brief");
+  await expect(page.getByTestId("unreviewed")).toBeVisible();
+  await expect(page.getByTestId("paper"), "a refused guess is not assumed any more").not.toContainText("Two rounds of changes are included");
 });
 
 test("edits are kept after a reload, can be undone, and stay private", async ({ page, browser }) => {

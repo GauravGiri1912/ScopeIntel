@@ -4,6 +4,7 @@ import { firstQuestions } from "@/lib/questions";
 import { openAssumptions } from "@/lib/assumptions";
 import { beforeAfter } from "@/lib/output";
 import { readiness, settledCount, type Reason } from "@/lib/readiness";
+import { toReview } from "@/lib/review";
 import type { Brief } from "@/lib/schema";
 import { go, replyLabel, useProject, type View } from "../project";
 import { Editable, Next, Section, StatusMark, type Mark } from "../ui";
@@ -15,7 +16,7 @@ const VIEW: Record<Reason["view"], View> = { requirements: "scope", checks: "che
 
 /** The one thing to do now. Worked out from the state of the project, never by AI. */
 function nextStep(b: Brief, answered: boolean): { title: string; text: string; button: string; view: View; target?: string } | null {
-  const review = b.replies.at(-1)?.proposals.filter((p) => p.state === "open").length ?? 0;
+  const review = toReview(b).total;
   const ask = firstQuestions(b).length, assumed = openAssumptions(b).length;
   if (answered) return null;
   if (review) return { title: `Review ${review} ${review === 1 ? "point" : "points"} from your client`, text: "Nothing enters the brief until you accept it.", button: "Review the answers", view: "client", target: "round" };

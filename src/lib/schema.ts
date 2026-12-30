@@ -96,6 +96,12 @@ const CheckSchema = z.object({
   status: z.enum(["settled", "open"]), answer: z.string(), evidence: Evidence.nullable(), note: z.string(),
   /** Who settled it: the client's words, or the user by hand. */
   by: z.enum(["client", "user"]),
+  /** false = settled by a reply, and not accepted by the user yet. */
+  seen: z.boolean().optional(),
+  /** The accepted answer that a newer one wants to replace. */
+  before: z.string().optional(),
+  /** Quotes the user did not take as an answer. */
+  refused: z.array(z.string()).optional(),
 });
 export type Check = z.infer<typeof CheckSchema>;
 const RunSchema = z.object({
