@@ -27,7 +27,7 @@ function Hero() {
   return (
     <section className="on-dark ruled relative overflow-clip bg-ink pb-16 text-white lg:pb-28">
       <div className={WRAP}>
-        <h1 className="rise pt-10 text-[clamp(3.1rem,10.2vw,9.4rem)] leading-[.9] font-extrabold tracking-[-0.035em] sm:pt-14">Try the project before you build it</h1>
+        <h1 className="pt-10 text-[clamp(3.1rem,10.2vw,9.4rem)] leading-[.9] font-extrabold tracking-[-0.035em] sm:pt-14">Try the project before you build it</h1>
         <div className="mt-9 grid gap-10 lg:mt-12 lg:grid-cols-[minmax(0,.82fr)_minmax(0,1.18fr)] lg:gap-16">
           <div className="lg:pt-4">
             <p className="max-w-md text-xl leading-relaxed text-white/85">Your client sends a short message and wants a price. ScopeIntel finds what nobody has decided yet, gets the answers, and gives you a brief you can price.</p>
@@ -58,12 +58,12 @@ function Stage() {
   useEffect(() => { if (touched.current) (left ? first : again).current?.focus({ preventScroll: true }); }, [left]);
   const answer = (i: number, o: string | null) => { touched.current = true; setSaid((s) => s.map((x, k) => (k === i ? o : x))); };
   return (
-    <section aria-label="Try it: you are the client" className="light rise overflow-hidden rounded-[22px] bg-white text-ink shadow-[0_40px_90px_-30px_rgb(0_0_0/.65)]" style={{ animationDelay: "120ms" }}>
+    <section aria-label="Try it: you are the client" className="light overflow-hidden rounded-[22px] bg-white text-ink shadow-[0_40px_90px_-30px_rgb(0_0_0/.65)]">
       <div className="px-5 pt-5 sm:px-8 sm:pt-7"><p className="text-[0.9375rem] text-muted">An example we wrote. A client’s message:</p>
-        <p className="mt-2 font-display text-[1.45rem] leading-snug font-semibold sm:text-[1.8rem]">We need a website for our bakery. <span className="said swipe [animation-delay:.7s]">Customers can order cakes online.</span> Opening on 14 March.</p></div>
+        <p className="mt-2 font-display text-[1.45rem] leading-snug font-semibold sm:text-[1.8rem]">We need a website for our bakery. <span className="said swipe [animation-delay:.3s]">Customers can order cakes online.</span> Opening on 14 March.</p></div>
       <div className="mt-6 border-t border-line px-5 pt-5 pb-2 sm:px-8"><h2 className="text-lg font-bold">Perfectly clear. Now live with it for a month.</h2>
         <ol className="mt-1 divide-y divide-line">{MOMENTS.map((m, i) => (
-          <li key={m.scene} style={{ animationDelay: `${1150 + i * 240}ms` }} className="rise flex gap-3.5 py-4"><StatusMark key={said[i] ? "y" : "n"} pop={!!said[i]} kind={said[i] ? "confirmed" : "unclear"} size={26} />
+          <li key={m.scene} style={{ animationDelay: `${500 + i * 160}ms` }} className="rise flex gap-3.5 py-4"><StatusMark key={said[i] ? "y" : "n"} pop={!!said[i]} kind={said[i] ? "confirmed" : "unclear"} size={26} />
             <div className="min-w-0 flex-1 sm:flex sm:flex-wrap sm:items-baseline sm:justify-between sm:gap-x-6"><p className="text-[1.0625rem]"><b className="font-semibold">{m.scene}</b> {m.ask}</p>
               {said[i] && <p className="mt-1.5 sm:mt-0"><span className="said swipe font-semibold">{said[i]}</span></p>}
               {i === at && <div className="rise mt-3 flex w-full flex-wrap gap-2">{m.options.map((o, k) => <button key={o} ref={k ? undefined : first} type="button" onClick={() => answer(i, o)} className="min-h-11 rounded-ctl bg-ask-soft px-4 font-semibold text-ask transition-colors hover:bg-ask hover:text-white">{o}</button>)}</div>}</div></li>))}</ol></div>
